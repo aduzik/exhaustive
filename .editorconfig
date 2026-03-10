@@ -31,6 +31,9 @@ tab_width = 4
 # New line preferences
 insert_final_newline = false
 
+# Remove unneeded usings
+dotnet_diagnostic.IDE0005.severity = warning
+
 #### .NET Coding Conventions ####
 [*.{cs,vb}]
 

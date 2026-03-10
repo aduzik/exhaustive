@@ -1,7 +1,4 @@
-using System.Collections.Immutable;
-
 using Microsoft.CodeAnalysis.CSharp;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Exhaustive.Tests.Compilation;
 
