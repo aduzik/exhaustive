@@ -8,7 +8,20 @@ internal static class CodeWriterHelpers
 
     public static void WritePropertyDeclaration(this CodeWriter writer, PropertyContext property)
     {
-        var (type, name) = property;
-        writer.AppendLine($"{type} {name} => throw new global::System.NotImplementedException();");
+        var (type, accessibility, name) = property;
+
+        var modifier = accessibility switch
+        {
+            Accessibility.Public => "public",
+            Accessibility.Internal => "internal",
+            _ => string.Empty
+        };
+
+        using (writer.BeginBlock($"{modifier} partial {type} {name}"))
+        {
+            writer.AppendLine("get => throw new global::System.NotImplementedException();");
+        }
+
+        writer.AppendLine();
     }
 }

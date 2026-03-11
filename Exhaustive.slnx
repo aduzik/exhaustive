@@ -1,6 +1,7 @@
 <Solution>
   <Folder Name="/src/">
     <Project Path="src/Exhaustive/Exhaustive.csproj" />
+    <Project Path="src/Playground/Playground.csproj" />
   </Folder>
   <Folder Name="/test/">
     <Project Path="test/Exhaustive.Tests/Exhaustive.Tests.csproj" />
