@@ -33,7 +33,6 @@ public class StructTests
         await Assert.That(runResult.GeneratedTrees).Contains(tree => Path.GetFileName(tree.FilePath) == "TestStruct.g.cs");
     }
 
-
     [Test]
     public Task VerifyEmptyStructDeclaration()
     {
@@ -49,8 +48,33 @@ public class StructTests
              }                             
              """;
 
+        return VerifyDeclaration(structDeclaration);
+    }
+
+    [Test]
+    public Task VerifyPropertiesDeclaration()
+    {
+        const string structDeclaration =
+            """
+            using Exhaustive;
+
+            namespace InMemoryTestAssembly;
+
+            [Union]
+            public partial struct StringOrInt 
+            {
+                public partial string StringValue { get; }
+                public partial int IntValue { get; }
+            }                             
+            """;
+
+        return VerifyDeclaration(structDeclaration);
+    }
+
+    private static Task VerifyDeclaration(string declaration)
+    {
         var driver = GenerateCompilation(
-            CreateCompilation([CSharpSyntaxTree.ParseText(structDeclaration)]),
+            CreateCompilation([CSharpSyntaxTree.ParseText(declaration)]),
             out var compilation,
             out var diagnostics
         );
