@@ -6,7 +6,7 @@ internal class CodeWriter
 {
     private readonly StringBuilder _sb = new();
     private int _indent;
-    private bool _startOfLine;
+    private bool _startOfLine = true;
 
     public string GetText() => _sb.ToString();
 
@@ -42,8 +42,8 @@ internal class CodeWriter
             _sb.AppendLine();
         }
 
-        _sb.AppendLine(heading);
-        _sb.AppendLine(openToken);
+        AppendLine(heading);
+        AppendLine(openToken);
 
         Indent();
         return new IndentedBlock(this, closeToken);
@@ -57,13 +57,12 @@ internal class CodeWriter
         {
             if (!writer._startOfLine)
             {
-                writer._sb.AppendLine();
+                writer.AppendLine();
             }
 
             writer.Unindent();
 
             writer.AppendLine(closeToken);
-            writer._startOfLine = true;
         }
     }
 }
