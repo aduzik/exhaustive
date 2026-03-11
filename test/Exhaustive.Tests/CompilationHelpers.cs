@@ -14,7 +14,7 @@ public static class CompilationHelpers
         return compilation;
     }
 
-        
+
     public static CSharpGeneratorDriver GenerateCompilation(CSharpCompilation compilation, out CSharpCompilation outputCompilation,
         out ImmutableArray<Diagnostic> diagnostics)
     {
@@ -23,7 +23,7 @@ public static class CompilationHelpers
             compilation,
             out var untypedCompilation,
             out diagnostics);
-        
+
         if (
             untypedCompilation is not CSharpCompilation typedCompilation ||
             updatedDriver is not CSharpGeneratorDriver updatedCSharpDriver)

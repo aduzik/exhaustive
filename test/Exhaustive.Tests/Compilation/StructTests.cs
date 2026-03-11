@@ -19,7 +19,7 @@ public class StructTests
             {
             }
             """);
-        
+
         var driver = GenerateCompilation(
             CreateCompilation([structDefinition]),
             out var compilation,
