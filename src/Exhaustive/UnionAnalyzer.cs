@@ -15,38 +15,38 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
 
-        context.RegisterSymbolAction(AnalyzeSymbol, SymbolKind.NamedType);
+        context.RegisterSyntaxNodeAction(AnalyzeSyntax, SyntaxKind.Attribute);
+        //context.RegisterSymbolAction(AnalyzeSymbol, SymbolKind.NamedType);
+    }
+
+    private static void AnalyzeSyntax(SyntaxNodeAnalysisContext context)
+    {
+        var syntax = (AttributeSyntax)context.Node;
+        if (syntax.Name.ToString() != "Union")
+        {
+            return;
+        }
+
+        var attributeSymbol = context.SemanticModel.GetSymbolInfo(syntax, context.CancellationToken);
+        if (attributeSymbol.Symbol?.ContainingType?.ToDisplayString() != "Exhaustive.UnionAttribute")
+        {
+            return;
+        }
+
+
+        var structDeclaration = syntax.AncestorsAndSelf().OfType<StructDeclarationSyntax>().FirstOrDefault();
+        if (structDeclaration is null ||
+            structDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword))
+        {
+            return;
+        }
+
+        var structName = structDeclaration.Identifier.ValueText;
+        context.ReportDiagnostic(Diagnostic.Create(
+            Diagnostics.UnionStructMustBePartial,
+            syntax.GetLocation(),
+            structName));
     }
 
     public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics => Diagnostics.SupportedDiagnostics;
-
-    private static void AnalyzeSymbol(SymbolAnalysisContext context)
-    {
-        var typeSymbol = (INamedTypeSymbol)context.Symbol;
-
-        var attributes = typeSymbol.GetAttributes();
-        var unionAttribute = attributes.FirstOrDefault(attribute =>
-            attribute.AttributeClass?.Name == "UnionAttribute");
-        if (unionAttribute is not { ApplicationSyntaxReference: var syntaxReference } ||
-            syntaxReference is null)
-        {
-            return;
-        }
-
-        var attributeSyntax = syntaxReference.GetSyntax(context.CancellationToken);
-        if (typeSymbol.TypeKind != TypeKind.Struct)
-        {
-            return;
-        }
-
-        var anyTypeSyntax = (TypeDeclarationSyntax)typeSymbol.DeclaringSyntaxReferences.First().GetSyntax(context.CancellationToken);
-        if (!anyTypeSyntax.Modifiers.Any(SyntaxKind.PartialKeyword))
-        {
-            context.ReportDiagnostic(Diagnostic.Create(
-                Diagnostics.UnionStructMustBePartial,
-                attributeSyntax.GetLocation(),
-                DiagnosticSeverity.Error,
-                typeSymbol.Name));
-        }
-    }
 }
