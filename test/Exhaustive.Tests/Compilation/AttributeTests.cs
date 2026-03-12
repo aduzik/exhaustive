@@ -34,6 +34,6 @@ public class AttributeTests
         var unionAttribute = compilation.Assembly.GetTypeByMetadataName("Exhaustive.UnionAttribute");
         await Assert.That(unionAttribute).IsNotNull();
         var attributes = unionAttribute.GetAttributes();
-        await Assert.That(attributes).Contains(attr => attr.AttributeClass?.Name == "AttributeUsage");
+        await Assert.That(attributes).Contains(attr => attr.AttributeClass?.Name == "AttributeUsageAttribute");
     }
 }

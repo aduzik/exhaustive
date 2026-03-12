@@ -30,7 +30,9 @@ public class StructTests
         await Assert.That(diagnostics).IsEmpty();
 
         var runResult = driver.GetRunResult();
-        await Assert.That(runResult.GeneratedTrees).Contains(tree => Path.GetFileName(tree.FilePath) == "TestStruct.g.cs");
+        var generatedStruct = runResult.GeneratedTrees
+            .FirstOrDefault(t => Path.GetFileName(t.FilePath) == "InMemoryTestAssembly.TestStruct.g.cs");
+        await Assert.That(generatedStruct).IsNotNull();
     }
 
     [Test]
@@ -75,8 +77,8 @@ public class StructTests
     {
         var driver = GenerateCompilation(
             CreateCompilation([CSharpSyntaxTree.ParseText(declaration)]),
-            out var compilation,
-            out var diagnostics
+            out _,
+            out _
         );
 
         var result = driver.GetRunResult().Results.Single();
