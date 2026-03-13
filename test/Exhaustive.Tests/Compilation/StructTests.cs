@@ -10,22 +10,21 @@ public class StructTests
     [Test]
     public async Task GeneratorCreatesGeneratedOutput()
     {
-        var structDefinition = CSharpSyntaxTree.ParseText("""
-            using Exhaustive;
-            
-            namespace InMemoryTestAssembly; 
-            
-            [Union]
-            public partial struct TestStruct
-            {
-            }
-            """);
+        const string structDefinition = """
+                                        using Exhaustive;
 
-        var driver = GenerateCompilation(
-            CreateCompilation([structDefinition]),
-            out var compilation,
-            out var diagnostics
-        );
+                                        namespace InMemoryTestAssembly; 
+
+                                        [Union]
+                                        public partial struct TestStruct
+                                        {
+                                        }
+                                        """;
+
+        var driver = GenerateCompilation([
+                ("TestStruct.cs", structDefinition)
+            ],
+            out _, out var diagnostics);
 
         await Assert.That(diagnostics).IsEmpty();
 
@@ -81,8 +80,15 @@ public class StructTests
             out _
         );
 
-        var result = driver.GetRunResult().Results.Single();
+        var result = driver.GetRunResult();
         return Verify(result)
+            .IgnoreGeneratedResult(generated =>
+            {
+                Console.WriteLine($"HintName: '{generated.HintName}'");
+                return generated.HintName is "Exhaustive.UnionAttribute.cs"
+                    or "Microsoft.CodeAnalysis.EmbeddedAttribute.cs";
+            })
             .UseDirectory("Snapshots");
+
     }
 }

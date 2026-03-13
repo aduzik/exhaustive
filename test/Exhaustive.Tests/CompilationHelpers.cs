@@ -23,7 +23,8 @@ public static class CompilationHelpers
             options: new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
 
         var driver = CSharpGeneratorDriver.Create(new UnionSourceGenerator());
-        var result = driver.RunGenerators(emptyCompilation)
+        var result = driver
+            .RunGenerators(emptyCompilation, cancellationToken)
             .GetRunResult();
 
         EmbeddedAttributeSource = await GetSourceArgumentAsync(
@@ -69,14 +70,23 @@ public static class CompilationHelpers
             out var untypedCompilation,
             out diagnostics);
 
-        if (
-            untypedCompilation is not CSharpCompilation typedCompilation ||
-            updatedDriver is not CSharpGeneratorDriver updatedCSharpDriver)
+        outputCompilation = (CSharpCompilation)untypedCompilation;
+        return (CSharpGeneratorDriver)updatedDriver;
+    }
+
+    public static CSharpGeneratorDriver GenerateCompilation(IEnumerable<(string fileName, string source)> sources,
+        out CSharpCompilation outputCompilation, out ImmutableArray<Diagnostic> diagnostics)
+    {
+        List<SyntaxTree> sourceTrees = [];
+        foreach (var (fileName, source) in sources)
         {
-            throw new InvalidOperationException();
+            var syntaxTree = CSharpSyntaxTree.ParseText(source).WithFilePath(fileName);
+            sourceTrees.Add(syntaxTree);
         }
 
-        outputCompilation = typedCompilation;
-        return updatedCSharpDriver;
+        return GenerateCompilation(
+            CreateCompilation(sourceTrees),
+            out outputCompilation,
+            out diagnostics);
     }
 }

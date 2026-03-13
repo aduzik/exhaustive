@@ -1,20 +1,14 @@
-using Microsoft.CodeAnalysis.CSharp.Testing;
-using Microsoft.CodeAnalysis.Testing;
-
 namespace Exhaustive.Tests.Analyzer;
-
-using AnalyzerTest = CSharpAnalyzerTest<UnionAnalyzer, DefaultVerifier>;
 
 public class AnalyzerTests
 {
     [Test]
     public async Task AnalyzerReportsErrorForNonPartialStruct(CancellationToken cancellationToken)
     {
-        await new AnalyzerTest
+        await new UnionAnalyzerTest
         {
             TestState =
             {
-                ReferenceAssemblies = ReferenceAssemblies.Net.Net80,
                 Sources =
                 {
                     (
@@ -28,8 +22,6 @@ public class AnalyzerTests
                         public struct ClassType { }
                         """
                     ),
-                    CompilationHelpers.EmbeddedAttributeSource,
-                    CompilationHelpers.UnionAttributeSource,
                 },
             }
         }
