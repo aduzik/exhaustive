@@ -1,5 +1,6 @@
 <Solution>
   <Folder Name="/src/">
+    <Project Path="src/Exhaustive.CodeFixes/Exhaustive.CodeFixes.csproj" />
     <Project Path="src/Exhaustive/Exhaustive.csproj" />
     <Project Path="src/Playground/Playground.csproj" />
   </Folder>

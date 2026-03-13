@@ -7,7 +7,12 @@
   </PropertyGroup>
   
   <ItemGroup>
-    <ProjectReference Include="../Exhaustive/Exhaustive.csproj" OutputItemType="Analyzer" ReferenceOutputAssembly="false"/>
+    <ProjectReference Include="../Exhaustive/Exhaustive.csproj" 
+                      OutputItemType="Analyzer" 
+                      ReferenceOutputAssembly="false"/>
+    <ProjectReference Include="..\Exhaustive.CodeFixes\Exhaustive.CodeFixes.csproj" 
+                      OutputItemType="Analyzer" 
+                      ReferenceOutputAssembly="false" />
   </ItemGroup>
 
 </Project>

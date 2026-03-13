@@ -9,6 +9,7 @@
 
   <ItemGroup>
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Analyzer.Testing" />
+    <PackageReference Include="Microsoft.CodeAnalysis.CSharp.CodeFix.Testing" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp.Workspaces" />
     <PackageReference Include="TUnit" />
     <PackageReference Include="Verify.SourceGenerators" />
@@ -16,6 +17,7 @@
   </ItemGroup>
 
   <ItemGroup>
+    <ProjectReference Include="..\..\src\Exhaustive.CodeFixes\Exhaustive.CodeFixes.csproj" />
     <ProjectReference Include="..\..\src\Exhaustive\Exhaustive.csproj" />
   </ItemGroup>
 
