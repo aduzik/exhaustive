@@ -19,7 +19,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
         var unionSyntaxProvider = context.SyntaxProvider.ForAttributeWithMetadataName(
             "Exhaustive.UnionAttribute",
             static (node, _) => node is StructDeclarationSyntax structDeclaration &&
-                             structDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword),
+                                structDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword),
             static (syntaxContext, _) =>
             {
                 var symbol = (INamedTypeSymbol)syntaxContext.TargetSymbol;
@@ -27,10 +27,20 @@ public class UnionSourceGenerator : IIncrementalGenerator
                     .Where(m => m.Kind == SymbolKind.Property)
                     .Cast<IPropertySymbol>()
                     .Where(prop =>
-                        prop.IsPartialDefinition && prop.IsReadOnly &&
-                        prop.DeclaredAccessibility is Accessibility.Public or Accessibility.Internal)
+                        prop.IsPartialDefinition &&
+                        prop is
+                        {
+                            IsReadOnly: true,
+                            DeclaredAccessibility: Accessibility.Public or Accessibility.Internal
+                        })
                     .Select(prop => new PropertyContext(
                         prop.Type.ToDisplayString(SymbolDisplayFormat),
+                        prop.Type.IsReferenceType
+                            ? (TypeNullability.ReferenceType | (
+                                prop.Type.NullableAnnotation == NullableAnnotation.Annotated
+                                    ? TypeNullability.Nullable
+                                    : TypeNullability.None))
+                            : TypeNullability.None,
                         prop.DeclaredAccessibility,
                         prop.Name))
                     .ToImmutableArray();
@@ -68,20 +78,20 @@ public class UnionSourceGenerator : IIncrementalGenerator
         cw.AppendLine();
         using (cw.BeginBlock($"namespace {@namespace}"))
         {
-            cw.WriteStateInterface(record.Properties);
-            cw.WriteEnum(record.TypeName, record.Properties);
+            cw.WriteStateInterface(properties).AppendLine();
+            cw.WriteEnum(typeName, properties).AppendLine();
 
             using (cw.BeginBlock([GeneratedAttributeText, $"partial struct {typeName}"]))
             {
-                cw.WriteUnionFields(record.TypeName);
+                cw.WriteUnionFields(typeName).AppendLine();
 
-                cw.WriteKindProperty(typeName);
+                cw.WriteKindProperty(typeName).AppendLine();
                 foreach (var property in properties)
                 {
-                    cw.WritePropertyDeclaration(property);
+                    cw.WritePropertyDeclaration(typeName, property);
                 }
 
-                cw.WriteStateStruct(record.Properties);
+                cw.WriteStateStruct(properties);
             }
         }
 
@@ -112,7 +122,17 @@ internal record UnionTypeContext(
     string TypeName,
     ImmutableArray<PropertyContext> Properties);
 
+[Flags]
+internal enum TypeNullability
+{
+    None = 0,
+    ReferenceType = 1 << 0,
+    Nullable = 1 << 2,
+    NullableReferenceType = Nullable & ReferenceType
+}
+
 internal record PropertyContext(
     string TypeName,
+    TypeNullability Nullability,
     Accessibility Accessibility,
     string Name);

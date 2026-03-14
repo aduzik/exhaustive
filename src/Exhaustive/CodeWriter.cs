@@ -10,7 +10,7 @@ internal class CodeWriter
 
     public string GetText() => _sb.ToString();
 
-    public void Append(string content)
+    public CodeWriter Append(string content)
     {
         if (_startOfLine)
         {
@@ -19,9 +19,11 @@ internal class CodeWriter
 
         _sb.Append(content);
         _startOfLine = _startOfLine && content.Length > 0;
+
+        return this;
     }
 
-    public void AppendLine(string content = "")
+    public CodeWriter AppendLine(string content = "")
     {
         if (_startOfLine)
         {
@@ -30,10 +32,21 @@ internal class CodeWriter
 
         _sb.AppendLine(content);
         _startOfLine = true;
+
+        return this;
     }
 
-    public void Indent() => _indent++;
-    public void Unindent() => _indent--;
+    public CodeWriter Indent()
+    {
+        _indent++;
+        return this;
+    }
+
+    public CodeWriter Unindent()
+    {
+        _indent--;
+        return this;
+    }
 
     public IDisposable BeginBlock(string heading, string openToken = "{", string closeToken = "}")
     {

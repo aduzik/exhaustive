@@ -7,9 +7,10 @@ namespace InMemoryTestAssembly
 {
     file interface IExhaustiveState
     {
-        string? StringValue { get; }
-        int? IntValue { get; }
+        string StringValue { get; }
+        int IntValue { get; }
     }
+    
     public enum TestStructKind
     {
         Undefined,
@@ -24,23 +25,28 @@ namespace InMemoryTestAssembly
         private readonly ExhaustiveState __exhaustive_state__;
         
         public TestStructKind Kind => __exhaustive_kind__;
+        
         public partial string StringValue
         {
-            get => throw new global::System.NotImplementedException();
+            get => __exhaustive_kind__ == TestStructKind.StringValue
+                ? ((IExhaustiveState)__exhaustive_state__).StringValue
+                : throw new InvalidOperationException();
         }
         
         public partial int IntValue
         {
-            get => throw new global::System.NotImplementedException();
+            get => __exhaustive_kind__ == TestStructKind.IntValue
+                ? ((IExhaustiveState)__exhaustive_state__).IntValue
+                : throw new InvalidOperationException();
         }
         
         private readonly struct ExhaustiveState : IExhaustiveState
         {
-            private readonly string? _stringValue;
-            private readonly int? _intValue;
+            private readonly int _intValue;
+            private readonly object? _ref;
             
-            string? IExhaustiveState.StringValue => _stringValue;
-            int? IExhaustiveState.IntValue => _intValue;
+            string IExhaustiveState.StringValue => (string)_ref!;
+            int IExhaustiveState.IntValue => _intValue;
         }
     }
 }

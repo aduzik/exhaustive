@@ -9,10 +9,13 @@ internal static class CodeWriterHelpers
 {
     private static readonly SymbolDisplayFormat Format = new(SymbolDisplayGlobalNamespaceStyle.Included);
 
-    public static string GetFieldName(string name) =>
+    public static string GetStateFieldName(string name) =>
         "_" +
         name.Substring(0, 1).ToLowerInvariant() +
         name.Substring(1);
+
+    public static string GetStateProperty(string name) =>
+        $"{StateAccessor}.{name}";
 
     public static string GetEnumName(string typeName)
     {
@@ -23,42 +26,37 @@ internal static class CodeWriterHelpers
 
     private static readonly Regex NullableRegex = new(@"Nullable<[^>]+>", RegexOptions.Compiled);
 
-    public static string GetNullableTypeName(string typeName)
-    {
-        return typeName.EndsWith("?") || NullableRegex.IsMatch(typeName) ?
-            typeName :
-            typeName + "?";
-    }
-
     extension(CodeWriter writer)
     {
-        public void WriteEnum(string typeName, ImmutableArray<PropertyContext> properties)
+        public CodeWriter WriteEnum(string typeName, ImmutableArray<PropertyContext> properties)
         {
             using (writer.BeginBlock($"public enum {GetEnumName(typeName)}"))
             {
                 writer.AppendLine("Undefined,");
 
-                foreach ((_, _, string name) in properties)
+                foreach ((_, _, _, string name) in properties)
                 {
                     writer.AppendLine($"{name},");
                 }
             }
 
-            writer.AppendLine();
+            return writer;
         }
 
-        public void WriteStateInterface(ImmutableArray<PropertyContext> properties)
+        public CodeWriter WriteStateInterface(ImmutableArray<PropertyContext> properties)
         {
             using (writer.BeginBlock($"file interface {StateInterfaceType}"))
             {
-                foreach ((string typeName, _, string name) in properties)
+                foreach ((string typeName, _, _, string name) in properties)
                 {
-                    writer.AppendLine($"{GetNullableTypeName(typeName)} {name} {{ get; }}");
+                    writer.AppendLine($"{typeName} {name} {{ get; }}");
                 }
             }
+
+            return writer;
         }
 
-        public void WriteStateStruct(ImmutableArray<PropertyContext> properties)
+        public CodeWriter WriteStateStruct(ImmutableArray<PropertyContext> properties)
         {
             using (writer.BeginBlock($"private readonly struct {StateStructType} : {StateInterfaceType}"))
             {
@@ -66,16 +64,18 @@ internal static class CodeWriterHelpers
                 writer.AppendLine();
                 writer.WriteStateInterfaceImplementation(properties);
             }
+
+            return writer;
         }
 
-        public void WriteKindProperty(string typeName)
+        public CodeWriter WriteKindProperty(string typeName)
         {
-            writer.AppendLine($"public {GetEnumName(typeName)} {KindProperty} => {KindField};");
+            return writer.AppendLine($"public {GetEnumName(typeName)} {KindProperty} => {KindField};");
         }
 
-        public void WritePropertyDeclaration(PropertyContext property)
+        public CodeWriter WritePropertyDeclaration(string typeName, PropertyContext property)
         {
-            var (type, accessibility, name) = property;
+            (string type, _, Accessibility accessibility, string name) = property;
 
             var modifier = accessibility switch
             {
@@ -86,45 +86,72 @@ internal static class CodeWriterHelpers
 
             using (writer.BeginBlock($"{modifier} partial {type} {name}"))
             {
-                writer.AppendLine("get => throw new global::System.NotImplementedException();");
+                writer.AppendLine($"get => {KindField} == {GetEnumName(typeName)}.{name}")
+                    .Indent()
+                    .AppendLine($"? {GetStateProperty(name)}")
+                    .AppendLine(": throw new InvalidOperationException();")
+                    .Unindent();
             }
 
             writer.AppendLine();
+
+            return writer;
         }
 
-        public void WriteStateFields(ImmutableArray<PropertyContext> properties)
+        public CodeWriter WriteStateFields(ImmutableArray<PropertyContext> properties)
         {
-            foreach (var (typeName, _, name) in properties)
+            bool hasReferenceTypes = false;
+
+            foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
             {
-                writer.AppendLine($"private readonly {GetNullableTypeName(typeName)} {GetFieldName(name)};");
+                if (nullability.HasFlag(TypeNullability.ReferenceType))
+                {
+                    hasReferenceTypes = true;
+                    continue;
+                }
+
+                writer.AppendLine($"private readonly {typeName} {GetStateFieldName(name)};");
             }
+
+            if (hasReferenceTypes)
+            {
+                writer.AppendLine("private readonly object? _ref;");
+            }
+
+            return writer;
         }
 
-        public void WriteStateInterfaceImplementation(ImmutableArray<PropertyContext> properties)
+        public CodeWriter WriteStateInterfaceImplementation(ImmutableArray<PropertyContext> properties)
         {
-            foreach ((string typeName, _, string name) in properties)
+            foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
             {
-                writer.AppendLine($"{GetNullableTypeName(typeName)} {GetInterfaceSymbolName(name)} => {GetFieldName(name)};");
+                var fieldReference = nullability.HasFlag(TypeNullability.ReferenceType)
+                    ? $"({typeName})_ref" + (!nullability.HasFlag(TypeNullability.Nullable) ? "!" : string.Empty)
+                    : GetStateFieldName(name);
+
+                writer.AppendLine($"{typeName} {GetInterfaceSymbolName(name)} => {fieldReference};");
             }
+
+            return writer;
         }
 
-        public void WriteUnionFields(string typeName)
+        public CodeWriter WriteUnionFields(string typeName)
         {
             writer.AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
             writer.AppendLine($"private readonly {StateStructType} {StateField};");
-            writer.AppendLine();
+            return writer;
         }
 
-        public void WriteGeneratedAttribute()
+        public CodeWriter WriteGeneratedAttribute()
         {
-            writer.AppendLine($@"[global::System.CodeDom.Compiler.GeneratedCodeAttribute(""{GeneratorName}"", ""{GeneratorVersion}"")]");
+            return writer.AppendLine($@"[global::System.CodeDom.Compiler.GeneratedCodeAttribute(""{GeneratorName}"", ""{GeneratorVersion}"")]");
         }
 
-        public void WriteEditorBrowsableAttribute()
+        public CodeWriter WriteEditorBrowsableAttribute()
         {
             const string attributeText =
                 "[global::System.ComponentModel.EditorBrowsable(global::System.ComponentModel.EditorBrowsableState.Never)]";
-            writer.AppendLine(attributeText);
+            return writer.AppendLine(attributeText);
         }
     }
 }
