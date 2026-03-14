@@ -1,3 +1,5 @@
+using System.Collections.Immutable;
+
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 
@@ -10,8 +12,7 @@ public class AttributeTests
     [Test]
     public async Task EmbeddedAttributePresentInCompilation()
     {
-        GenerateCompilation(
-            CreateCompilation(),
+        GenerateEmptyCompilation(
             out var compilation,
             out var diagnostics);
 
@@ -24,8 +25,7 @@ public class AttributeTests
     [Test]
     public async Task UnionAttributePresentInCompilation()
     {
-        GenerateCompilation(
-            CreateCompilation(),
+        GenerateEmptyCompilation(
             out var compilation,
             out var diagnostics);
 
@@ -36,4 +36,11 @@ public class AttributeTests
         var attributes = unionAttribute.GetAttributes();
         await Assert.That(attributes).Contains(attr => attr.AttributeClass?.Name == "AttributeUsageAttribute");
     }
+
+    private static void GenerateEmptyCompilation(out CSharpCompilation compilation, out ImmutableArray<Diagnostic> diagnostics) =>
+        GenerateCompilation(
+            [],
+            out compilation,
+            out diagnostics);
+
 }

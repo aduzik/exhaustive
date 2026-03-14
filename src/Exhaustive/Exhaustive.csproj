@@ -9,4 +9,8 @@
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" />
   </ItemGroup>
   
+  <ItemGroup>
+    <Using Include="Exhaustive.Constants" Static="true" />
+  </ItemGroup>
+  
 </Project>

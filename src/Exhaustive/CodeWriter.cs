@@ -37,12 +37,21 @@ internal class CodeWriter
 
     public IDisposable BeginBlock(string heading, string openToken = "{", string closeToken = "}")
     {
+        return BeginBlock([heading], openToken, closeToken);
+    }
+
+    public IDisposable BeginBlock(IEnumerable<string> heading, string openToken = "{", string closeToken = "}")
+    {
         if (!_startOfLine)
         {
             _sb.AppendLine();
         }
 
-        AppendLine(heading);
+        foreach (var line in heading)
+        {
+            AppendLine(line);
+        }
+
         AppendLine(openToken);
 
         Indent();

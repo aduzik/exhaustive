@@ -4,11 +4,29 @@ using Microsoft.CodeAnalysis.CSharp;
 namespace Exhaustive.Tests.Compilation;
 
 using static CompilationHelpers;
+using static Constants;
 
 public class StructTests
 {
+    private const string TestStructCode =
+        """
+        using Exhaustive;
+
+        namespace InMemoryTestAssembly;
+
+        [Union]
+        public partial struct TestStruct
+        {
+            public partial string StringValue { get; }
+            public partial int IntValue { get; }
+        }
+        """;
+
+    private const string TestStructTypeName = "InMemoryTestAssembly.TestStruct";
+    private const string TestStructKindEnumName = "InMemoryTestAssembly.TestStructKind";
+
     [Test]
-    public async Task GeneratorCreatesGeneratedOutput()
+    public async Task GeneratorDoesNotEmitOutputForEmptyStruct()
     {
         const string structDefinition = """
                                         using Exhaustive;
@@ -29,9 +47,8 @@ public class StructTests
         await Assert.That(diagnostics).IsEmpty();
 
         var runResult = driver.GetRunResult();
-        var generatedStruct = runResult.GeneratedTrees
-            .FirstOrDefault(t => Path.GetFileName(t.FilePath) == "InMemoryTestAssembly.TestStruct.g.cs");
-        await Assert.That(generatedStruct).IsNotNull();
+        await Assert.That(runResult.GeneratedTrees)
+            .DoesNotContain(t => Path.GetFileName(t.FilePath) == "InMemoryTestAssembly.TestStruct.g.cs");
     }
 
     [Test]
@@ -55,21 +72,44 @@ public class StructTests
     [Test]
     public Task VerifyPropertiesDeclaration()
     {
-        const string structDeclaration =
-            """
-            using Exhaustive;
+        return VerifyDeclaration(TestStructCode);
+    }
 
-            namespace InMemoryTestAssembly;
+    [Test]
+    public async Task EnumCasesMatchStructDeclaration()
+    {
+        GenerateCompilation(
+            [("TestStruct.cs", TestStructCode)],
+            out var outputCompilation,
+            out _);
 
-            [Union]
-            public partial struct StringOrInt 
-            {
-                public partial string StringValue { get; }
-                public partial int IntValue { get; }
-            }                             
-            """;
+        var testStructSymbol = outputCompilation.Assembly.GetTypeByMetadataName(TestStructTypeName);
+        await Assert.That(testStructSymbol).IsNotNull();
 
-        return VerifyDeclaration(structDeclaration);
+        var kindEnum = outputCompilation.Assembly.GetTypeByMetadataName(TestStructKindEnumName);
+        await Assert.That(kindEnum).IsNotNull();
+
+        await Assert.That(kindEnum.MemberNames).Contains("StringValue");
+        await Assert.That(kindEnum.MemberNames).Contains("IntValue");
+    }
+
+    [Test]
+    public async Task GeneratedStructContainsFields()
+    {
+        GenerateCompilation(
+            [("TestStruct.cs", TestStructCode)],
+            out var outputCompilation,
+            out _);
+
+        var testStructSymbol = outputCompilation.Assembly.GetTypeByMetadataName(TestStructTypeName)
+            ?? throw new InvalidOperationException();
+
+        var fields = testStructSymbol.GetMembers()
+            .Where(m => m.Kind == SymbolKind.Field)
+            .ToList();
+
+        await Assert.That(fields).Contains(f => f.Name == KindField);
+        await Assert.That(fields).Contains(f => f.Name == StateField);
     }
 
     private static Task VerifyDeclaration(string declaration)
@@ -89,6 +129,5 @@ public class StructTests
                     or "Microsoft.CodeAnalysis.EmbeddedAttribute.cs";
             })
             .UseDirectory("Snapshots");
-
     }
 }
