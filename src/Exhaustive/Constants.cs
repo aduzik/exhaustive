@@ -13,4 +13,7 @@ public static class Constants
 
     public const string GeneratedAttributeText =
         $"""[global::System.CodeDom.Compiler.GeneratedCodeAttribute("{GeneratorName}", "{GeneratorVersion}")]""";
+
+    public const string EditorBrowsableAttributeText =
+        "[global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]";
 }
