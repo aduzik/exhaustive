@@ -87,12 +87,17 @@ public class UnionSourceGenerator : IIncrementalGenerator
             .WriteNullableDirective()
             .AppendLine();
 
-        using (cw.BeginBlock($"namespace {@namespace}"))
+        using (cw
+                   .AppendLine($"namespace {@namespace}")
+                   .BeginBlock())
         {
             cw.WriteStateInterface(record).AppendLine();
             cw.WriteEnum(record).AppendLine();
 
-            using (cw.BeginBlock([GeneratedAttributeText, $"partial struct {typeName}"]))
+            using (cw
+                       .AppendLine(GeneratedAttributeText)
+                       .AppendLine($"partial struct {typeName}")
+                       .BeginBlock())
             {
                 cw.WriteUnionFields(record).AppendLine();
 

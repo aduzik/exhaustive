@@ -18,6 +18,7 @@
 
   <ItemGroup>
     <ProjectReference Include="../../src/**/*.csproj" />
+    <ProjectReference Remove="../../src/Playground/Playground.csproj" />
   </ItemGroup>
 
 </Project>

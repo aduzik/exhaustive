@@ -51,13 +51,6 @@ internal static class CodeWriterHelpers
         public CodeWriter WriteNullableDirective() =>
             writer.AppendLine("#nullable enable");
 
-        public IDelimitedWriter BeginDelimitedList(string delimiter = ",", string openToken = "(",
-            string closeToken = ")")
-        {
-            writer.Append(openToken).Indent();
-            return new DelimitedWriter(writer, delimiter, closeToken);
-        }
-
         public IDelimitedWriter BeginBlankLineDelimitedBlock(int count = 1) =>
             new BlankLineDelimitedWriter(writer, count);
 
@@ -66,39 +59,39 @@ internal static class CodeWriterHelpers
             (_, string unionTypeName, ImmutableArray<PropertyContext> properties, bool hasReferenceTypes) = context;
             const string refParameterName = "objRef";
 
-            using (var paramWriter = writer
+            using (writer
                        .Append($"private {unionTypeName}")
                        .BeginDelimitedList())
             {
-                paramWriter.AppendLine($"{GetEnumName(unionTypeName)} kind");
+                writer.Append($"{GetEnumName(unionTypeName)} kind");
 
                 foreach ((string type, _, _, string name) in context.ValueProperties)
                 {
-                    paramWriter.AppendLine($"{type} {GetParameterName(name)} = default");
+                    writer.Append($"{type} {GetParameterName(name)} = default");
                 }
 
                 if (hasReferenceTypes)
                 {
-                    paramWriter.AppendLine($"object? {refParameterName} = default");
+                    writer.Append($"object? {refParameterName} = default");
                 }
             }
 
-            using (writer.BeginBlock(continuePreviousLine: true))
+            using (writer.BeginBlock())
             {
                 writer.AppendLine($"this.{KindField} = kind;");
 
-                using (var argumentWriter = writer
+                using (writer
                            .Append($"this.{StateField} = new {StateStructType}")
                            .BeginDelimitedList(closeToken: ");"))
                 {
                     foreach ((_, _, _, string name) in context.ValueProperties)
                     {
-                        argumentWriter.AppendLine($"{GetParameterName(name)}");
+                        writer.Append($"{GetParameterName(name)}");
                     }
 
                     if (hasReferenceTypes)
                     {
-                        argumentWriter.AppendLine(refParameterName);
+                        writer.Append(refParameterName);
                     }
                 }
             }
@@ -109,7 +102,9 @@ internal static class CodeWriterHelpers
         public CodeWriter WriteEnum(UnionTypeContext context)
         {
             (_, string typeName, ImmutableArray<PropertyContext> properties, _) = context;
-            using (writer.BeginBlock($"public enum {GetEnumName(typeName)}"))
+            using (writer
+                       .AppendLine($"public enum {GetEnumName(typeName)}")
+                       .BeginBlock())
             {
                 writer.AppendLine("Undefined,");
 
@@ -126,7 +121,9 @@ internal static class CodeWriterHelpers
         {
             (_, _, ImmutableArray<PropertyContext> properties, bool hasReferenceTypes) = context;
 
-            using (writer.BeginBlock($"file interface {StateInterfaceType}"))
+            using (writer
+                       .AppendLine($"file interface {StateInterfaceType}")
+                       .BeginBlock())
             {
                 foreach ((string typeName, _, _, string name) in properties)
                 {
@@ -141,9 +138,10 @@ internal static class CodeWriterHelpers
         {
             var (_, _, properties, _) = context;
 
-            using (writer.BeginBlock([
-                       EditorBrowsableAttributeText,
-                       $"private readonly struct {StateStructType} : {StateInterfaceType}"]))
+            writer
+                .AppendLine(EditorBrowsableAttributeText)
+                .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}");
+            using (writer.BeginBlock())
             {
                 writer.WriteStateFields(context).AppendLine();
                 writer.WriteStateInterfaceImplementation(context);
@@ -169,7 +167,9 @@ internal static class CodeWriterHelpers
                 _ => string.Empty
             };
 
-            using (writer.BeginBlock($"{modifier} partial {type} {name}"))
+            using (writer
+                       .AppendLine($"{modifier} partial {type} {name}")
+                       .BeginBlock())
             {
                 writer.AppendLine($"get => {KindField} == {GetEnumName(typeName)}.{name}")
                     .Indent()
@@ -187,17 +187,14 @@ internal static class CodeWriterHelpers
         {
             (_, _, _, bool hasReferenceTypes) = context;
 
-            using (var spacedWriter = writer.BeginBlankLineDelimitedBlock())
+            foreach ((string typeName, _, _, string name) in context.ValueProperties)
             {
-                foreach ((string typeName, _, _, string name) in context.ValueProperties)
-                {
-                    spacedWriter.AppendLine($"private readonly {typeName} {GetStateFieldName(name)};");
-                }
+                writer.AppendLine($"private readonly {typeName} {GetStateFieldName(name)};");
+            }
 
-                if (hasReferenceTypes)
-                {
-                    spacedWriter.AppendLine("private readonly object? _ref;");
-                }
+            if (hasReferenceTypes)
+            {
+                writer.AppendLine("private readonly object? _ref;");
             }
 
             return writer;
@@ -221,24 +218,24 @@ internal static class CodeWriterHelpers
 
             CodeWriter WriteStateStructConstructor()
             {
-                using (var listWriter = writer
+                using (writer
                            .Append($"public {StateStructType}")
                            .BeginDelimitedList())
                 {
                     foreach ((string typeName, _, _, string name) in context.ValueProperties)
                     {
-                        listWriter.AppendLine($"{typeName} {GetParameterName(name)}");
+                        writer.Append($"{typeName} {GetParameterName(name)}");
                     }
 
                     if (hasReferenceTypes)
                     {
-                        listWriter.AppendLine("object? objRef");
+                        writer.Append("object? objRef");
                     }
                 }
 
-                using (writer.BeginBlock(continuePreviousLine: true))
+                using (writer.BeginBlock())
                 {
-                    foreach (var (_, _, _, name) in context.ValueProperties)
+                    foreach ((_, _, _, string name) in context.ValueProperties)
                     {
                         writer.AppendLine($"this.{GetStateFieldName(name)} = {GetParameterName(name)};");
                     }
@@ -257,10 +254,6 @@ internal static class CodeWriterHelpers
         {
             (_, string typeName, _, _) = context;
 
-            using (var blockWriter = writer.BeginBlankLineDelimitedBlock())
-            {
-
-            }
             writer
                 .WriteEditorBrowsableAttribute()
                 .AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
@@ -272,7 +265,8 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteGeneratedAttribute()
         {
-            return writer.AppendLine($"""[global::System.CodeDom.Compiler.GeneratedCodeAttribute("{GeneratorName}", "{GeneratorVersion}")]""");
+            return writer.AppendLine(
+                $"""[global::System.CodeDom.Compiler.GeneratedCodeAttribute("{GeneratorName}", "{GeneratorVersion}")]""");
         }
 
         public CodeWriter WriteEditorBrowsableAttribute()
@@ -285,36 +279,6 @@ internal static class CodeWriterHelpers
     {
         public IEnumerable<PropertyContext> ValueProperties =>
             context.Properties.Where(p => !p.Nullability.HasFlag(TypeNullability.ReferenceType));
-    }
-
-    private sealed class DelimitedWriter(CodeWriter writer, string delimiter, string closeToken) : IDelimitedWriter
-    {
-        private bool _first = true;
-
-        public IDelimitedWriter AppendLine(string line)
-        {
-            if (_first)
-            {
-                writer.AppendLine();
-            }
-            else
-            {
-                writer.AppendLine(delimiter);
-            }
-
-            _first = false;
-
-            writer.Append(line);
-
-            return this;
-        }
-
-        public void Dispose()
-        {
-            writer
-                .AppendLine(closeToken)
-                .Unindent();
-        }
     }
 
     private sealed class BlankLineDelimitedWriter(CodeWriter writer, int count = 1) : IDelimitedWriter
@@ -340,5 +304,4 @@ internal static class CodeWriterHelpers
 
         public void Dispose() { }
     }
-
 }
