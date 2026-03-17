@@ -51,8 +51,8 @@ internal static class CodeWriterHelpers
         public CodeWriter WriteNullableDirective() =>
             writer.AppendLine("#nullable enable");
 
-        public IDelimitedWriter BeginBlankLineDelimitedBlock(int count = 1) =>
-            new BlankLineDelimitedWriter(writer, count);
+        public GroupedLinesWriter BeginGroupedLines() =>
+            new(writer);
 
         public CodeWriter WriteConstructor(UnionTypeContext context)
         {
@@ -254,12 +254,23 @@ internal static class CodeWriterHelpers
         {
             (_, string typeName, _, _) = context;
 
-            writer
-                .WriteEditorBrowsableAttribute()
-                .AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
-            writer
-                .WriteEditorBrowsableAttribute()
-                .AppendLine($"private readonly {StateStructType} {StateField};");
+            using (var groupedLines = writer.BeginGroupedLines())
+            {
+                groupedLines
+                    .WriteLineGroup(writer =>
+                    {
+                        writer
+                            .WriteEditorBrowsableAttribute()
+                            .AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
+                    })
+                    .WriteLineGroup(writer =>
+                    {
+                        writer
+                            .WriteEditorBrowsableAttribute()
+                            .AppendLine($"private readonly {StateStructType} {StateField};");
+                    });
+            }
+
             return writer;
         }
 

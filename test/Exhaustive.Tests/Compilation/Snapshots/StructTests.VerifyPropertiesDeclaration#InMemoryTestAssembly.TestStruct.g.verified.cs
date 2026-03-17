@@ -22,6 +22,7 @@ namespace InMemoryTestAssembly
     {
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly TestStructKind __exhaustive_kind__;
+
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly ExhaustiveState __exhaustive_state__;
 

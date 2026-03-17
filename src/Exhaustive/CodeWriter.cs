@@ -1,18 +1,19 @@
+using System.Collections.Immutable;
 using System.Text;
 // ReSharper disable ConvertToPrimaryConstructor
 
 namespace Exhaustive;
 
-internal class CodeWriter
+internal partial class CodeWriter
 {
     private readonly StringBuilder _sb = new();
     private int _indent;
-    private int _lineBreaks;
+    private int _trailingLineBreaks;
     private readonly Stack<CodeWriterContext> _contextStack = [];
-    private PendingContent _pendingContent;
+    private ImmutableArray<PendingContent> _pendingContent = ImmutableArray<PendingContent>.Empty;
     private bool _contextActive;
 
-    private record struct PendingContent(string Content, bool PreventEmptyLines, int LineBreakCount);
+    private record struct PendingContent(string Content, bool PreventEmptyLines, int TrailingLineBreaks);
 
     public string GetText() => _sb.ToString();
 
@@ -34,43 +35,57 @@ internal class CodeWriter
 
     private void AppendCore(string content, bool preventEmptyLines, int lineBreakCount = 0)
     {
-        var previousPendingContent = _pendingContent;
-        _pendingContent = new PendingContent(content, preventEmptyLines, lineBreakCount);
+        var pendingContext = new PendingContent(content, preventEmptyLines, lineBreakCount);
 
         var currentContext = CurrentContext;
-        if (!_contextActive && currentContext is not null)
+        var enteringContext = !_contextActive && currentContext is not null;
+
+        if (enteringContext)
         {
+            _pendingContent = _pendingContent.Add(pendingContext);
+
             RunInContext(() =>
             {
-                currentContext.OnAppend(content);
+                currentContext!.OnAppend(content);
             });
         }
         else
         {
+            var savedPending = _pendingContent;
+            _pendingContent = [pendingContext];
             AppendPendingContent();
+            _pendingContent = savedPending;
         }
-
-        _pendingContent = previousPendingContent;
     }
 
     internal void AppendPendingContent()
     {
-        (string content, bool preventEmptyLines, int lineBreakCount) = _pendingContent;
+        var leadingLineBreaks = _trailingLineBreaks;
 
-        if (content.Length > 0)
+        foreach (var pending in _pendingContent)
         {
-            AppendLineBreaks(preventEmptyLines);
-            _sb.Append(content);
+            (string content, bool preventEmptyLines, int trailingLineBreaks) = pending;
+
+            if (content.Length > 0)
+            {
+                AppendLineBreaks(leadingLineBreaks, preventEmptyLines);
+                leadingLineBreaks = 0;
+
+                _sb.Append(content);
+            }
+
+            leadingLineBreaks += trailingLineBreaks;
         }
 
-        _lineBreaks += lineBreakCount;
+        _pendingContent = ImmutableArray<PendingContent>.Empty;
+        _trailingLineBreaks = leadingLineBreaks;
     }
 
-    private void AppendLineBreaks(bool preventEmptyLines)
+    private void AppendLineBreaks(int count, bool preventEmptyLines)
     {
         var lineBreaks = !preventEmptyLines
-                ? _lineBreaks
-                : Math.Min(_lineBreaks, 1);
+                ? count
+                : Math.Min(count, 1);
 
         for (var i = 0; i < lineBreaks; i++)
         {
@@ -82,7 +97,7 @@ internal class CodeWriter
             AppendIndent();
         }
 
-        _lineBreaks = 0;
+        _trailingLineBreaks = 0;
     }
 
     private void AppendIndent()
@@ -105,17 +120,6 @@ internal class CodeWriter
         return this;
     }
 
-    public IDisposable BeginBlock(string openToken = "{", string closeToken = "}")
-    {
-        return PushContext(new BlockContext(this, openToken, closeToken));
-    }
-
-    public IDisposable BeginDelimitedList(string delimiter = ",", string openToken = "(",
-        string closeToken = ")")
-    {
-        return PushContext(new DelimitedContext(this, openToken, closeToken, delimiter));
-    }
-
     private void RunInContext(Action contextAction)
     {
         var contextWasActive = _contextActive;
@@ -126,7 +130,7 @@ internal class CodeWriter
         _contextActive = contextWasActive;
     }
 
-    internal TContext PushContext<TContext>(TContext context)
+    private TContext PushContext<TContext>(TContext context)
         where TContext : CodeWriterContext
     {
         _contextStack.Push(context);
@@ -152,94 +156,50 @@ internal class CodeWriter
     }
 
     private string GetIndent() => string.Join("", Enumerable.Range(0, _indent).Select(_ => "    "));
+
+
+    private abstract class CodeWriterContext : IDisposable
+    {
+        protected CodeWriter Writer { get; }
+
+        protected CodeWriterContext(CodeWriter writer)
+        {
+            Writer = writer;
+        }
+
+        public void Dispose()
+        {
+            Writer.PopContext();
+        }
+
+        public virtual void BeginContext() { }
+        public virtual void EndContext() { }
+        public virtual void OnAppend(string content)
+        {
+            Writer.AppendPendingContent();
+        }
+    }
 }
 
-internal abstract class CodeWriterContext : IDisposable
+internal class GroupedLinesWriter(CodeWriter writer) : IDisposable
 {
-    protected CodeWriter Writer { get; }
+    private bool _isEmpty = true;
 
-    protected CodeWriterContext(CodeWriter writer)
+    public GroupedLinesWriter WriteLineGroup(Action<CodeWriter> writeAction)
     {
-        Writer = writer;
+        if (!_isEmpty)
+        {
+            writer.AppendLine();
+        }
+
+        writeAction(writer);
+
+        _isEmpty = false;
+
+        return this;
     }
 
     public void Dispose()
     {
-        Writer.PopContext();
-    }
-
-    public virtual void BeginContext() { }
-    public virtual void EndContext() { }
-    public virtual void OnAppend(string content)
-    {
-        Writer.AppendPendingContent();
-    }
-}
-
-internal class BlockContext : CodeWriterContext
-{
-    private string OpenToken { get; }
-    private readonly string _closeToken;
-
-    public BlockContext(CodeWriter writer, string openToken, string closeToken) : base(writer)
-    {
-        OpenToken = openToken;
-        _closeToken = closeToken;
-    }
-
-    public override void BeginContext()
-    {
-        Writer
-            .AppendLine(OpenToken)
-            .Indent();
-    }
-
-    public override void EndContext()
-    {
-        Writer
-            .Unindent()
-            .AppendLine(_closeToken, preventEmptyLines: true);
-    }
-}
-
-internal class DelimitedContext : CodeWriterContext
-{
-    private bool _isEmpty = true;
-    private readonly string _openToken;
-    private readonly string _closeToken;
-    private readonly string _delimiter;
-
-    public DelimitedContext(CodeWriter writer, string openToken, string closeToken, string delimiter)
-        : base(writer)
-    {
-        _openToken = openToken;
-        _closeToken = closeToken;
-        _delimiter = delimiter;
-    }
-
-    public override void BeginContext()
-    {
-        Writer
-            .AppendLine(_openToken)
-            .Indent();
-    }
-
-    public override void OnAppend(string content)
-    {
-        if (!_isEmpty)
-        {
-            Writer.AppendLine(_delimiter);
-        }
-
-        base.OnAppend(content);
-
-        _isEmpty = false;
-    }
-
-    public override void EndContext()
-    {
-        Writer
-            .Unindent()
-            .AppendLine(_closeToken);
     }
 }

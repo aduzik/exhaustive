@@ -3,6 +3,8 @@ using Exhaustive.CodeFixes;
 using Microsoft.CodeAnalysis.CSharp.Testing;
 using Microsoft.CodeAnalysis.Testing;
 
+using static Exhaustive.Tests.CompilationHelpers;
+
 namespace Exhaustive.Tests.CodeFixes;
 
 public class CodeFixTest : CSharpCodeFixTest<UnionAnalyzer, UnionCodeFixer, DefaultVerifier>
@@ -11,10 +13,10 @@ public class CodeFixTest : CSharpCodeFixTest<UnionAnalyzer, UnionCodeFixer, Defa
     {
         ReferenceAssemblies = ReferenceAssemblies.Net.Net80;
 
-        TestState.Sources.Add(CompilationHelpers.EmbeddedAttributeSource);
-        TestState.Sources.Add(CompilationHelpers.UnionAttributeSource);
+        TestState.Sources.Add(EmbeddedAttributeSource);
+        TestState.Sources.Add(UnionAttributeSource);
 
-        FixedState.Sources.Add(CompilationHelpers.EmbeddedAttributeSource);
-        FixedState.Sources.Add(CompilationHelpers.UnionAttributeSource);
+        FixedState.Sources.Add(EmbeddedAttributeSource);
+        FixedState.Sources.Add(UnionAttributeSource);
     }
 }
