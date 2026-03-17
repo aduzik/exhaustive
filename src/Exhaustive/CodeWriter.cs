@@ -76,9 +76,10 @@ internal partial class CodeWriter
 
     private void AppendLineBreaks(int count, bool preventEmptyLines)
     {
-        var lineBreaks = !preventEmptyLines
-            ? count
-            : Math.Min(count, 1);
+        var lineBreaks = Math.Min(
+            count, preventEmptyLines
+                ? 1
+                : 2);
 
         for (var i = 0; i < lineBreaks; i++)
         {

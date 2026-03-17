@@ -5,11 +5,6 @@ using Microsoft.CodeAnalysis;
 
 namespace Exhaustive;
 
-public interface IDelimitedWriter : IDisposable
-{
-    IDelimitedWriter AppendLine(string line = "");
-}
-
 internal static class CodeWriterHelpers
 {
     private static readonly Regex VariableRegex =
@@ -18,10 +13,10 @@ internal static class CodeWriterHelpers
     public static string GetHintFileName(UnionTypeContext context) =>
         $"{context.Namespace}.{context.TypeName}.g.cs";
 
-    public static string GetStateFieldName(string name) =>
+    private static string GetStateFieldName(string name) =>
         "_" + GetParameterName(name);
 
-    public static string GetParameterName(string name)
+    private static string GetParameterName(string name)
     {
         var match = VariableRegex.Match(name);
         if (!match.Success)
@@ -33,10 +28,10 @@ internal static class CodeWriterHelpers
         return prefix.Value.ToLowerInvariant() + name.Substring(prefix.Length);
     }
 
-    public static string GetStateProperty(string name) =>
+    private static string GetStateProperty(string name) =>
         $"{StateAccessor}.{name}";
 
-    public static string GetEnumName(string typeName)
+    private static string GetEnumName(string typeName)
     {
         return typeName + "Kind";
     }
@@ -50,9 +45,6 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteNullableDirective() =>
             writer.AppendLine("#nullable enable");
-
-        public GroupedLinesWriter BeginGroupedLines() =>
-            new(writer);
 
         public CodeWriter WriteConstructor(UnionTypeContext context)
         {
@@ -181,7 +173,7 @@ internal static class CodeWriterHelpers
             return writer;
         }
 
-        public CodeWriter WriteStateFields(UnionTypeContext context)
+        private CodeWriter WriteStateFields(UnionTypeContext context)
         {
             (_, _, _, bool hasReferenceTypes) = context;
 
@@ -198,7 +190,7 @@ internal static class CodeWriterHelpers
             return writer;
         }
 
-        public CodeWriter WriteStateInterfaceImplementation(UnionTypeContext context)
+        private CodeWriter WriteStateInterfaceImplementation(UnionTypeContext context)
         {
             var (_, _, properties, hasReferenceTypes) = context;
             WriteStateStructConstructor().AppendLine();
@@ -255,13 +247,13 @@ internal static class CodeWriterHelpers
             using (var groupedLines = writer.BeginGroupedLines())
             {
                 groupedLines
-                    .WriteLineGroup(writer =>
+                    .WriteGrouped(writer =>
                     {
                         writer
                             .WriteEditorBrowsableAttribute()
                             .AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
                     })
-                    .WriteLineGroup(writer =>
+                    .WriteGrouped(writer =>
                     {
                         writer
                             .WriteEditorBrowsableAttribute()
@@ -272,13 +264,7 @@ internal static class CodeWriterHelpers
             return writer;
         }
 
-        public CodeWriter WriteGeneratedAttribute()
-        {
-            return writer.AppendLine(
-                $"""[global::System.CodeDom.Compiler.GeneratedCodeAttribute("{GeneratorName}", "{GeneratorVersion}")]""");
-        }
-
-        public CodeWriter WriteEditorBrowsableAttribute()
+        private CodeWriter WriteEditorBrowsableAttribute()
         {
             return writer.AppendLine(EditorBrowsableAttributeText);
         }
@@ -286,7 +272,7 @@ internal static class CodeWriterHelpers
 
     extension(UnionTypeContext context)
     {
-        public IEnumerable<PropertyContext> ValueProperties =>
+        private IEnumerable<PropertyContext> ValueProperties =>
             context.Properties.Where(p => !p.Nullability.HasFlag(TypeNullability.ReferenceType));
     }
 }
