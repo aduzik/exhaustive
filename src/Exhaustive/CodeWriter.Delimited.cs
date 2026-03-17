@@ -28,14 +28,14 @@ internal partial class CodeWriter
                 .Indent();
         }
 
-        public override void OnAppend(string content)
+        public override void Append(PendingContent content)
         {
             if (!_isEmpty)
             {
                 Writer.AppendLine(_delimiter);
             }
 
-            base.OnAppend(content);
+            Writer.Append(content);
 
             _isEmpty = false;
         }

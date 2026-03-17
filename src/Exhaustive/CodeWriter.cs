@@ -1,16 +1,18 @@
-using System.Collections.Immutable;
+using System.Collections.Concurrent;
 using System.Text;
+
 // ReSharper disable ConvertToPrimaryConstructor
 
 namespace Exhaustive;
 
 internal partial class CodeWriter
 {
+    private static readonly ConcurrentDictionary<int, string> IndentCache = [];
+
     private readonly StringBuilder _sb = new();
     private int _indent;
     private int _trailingLineBreaks;
     private readonly Stack<CodeWriterContext> _contextStack = [];
-    private ImmutableArray<PendingContent> _pendingContent = ImmutableArray<PendingContent>.Empty;
     private bool _contextActive;
 
     private record struct PendingContent(string Content, bool PreventEmptyLines, int TrailingLineBreaks);
@@ -33,59 +35,50 @@ internal partial class CodeWriter
         return this;
     }
 
-    private void AppendCore(string content, bool preventEmptyLines, int lineBreakCount = 0)
+    private void AppendCore(string content, bool preventEmptyLines, int trailingLineBreakCount = 0)
     {
-        var pendingContext = new PendingContent(content, preventEmptyLines, lineBreakCount);
+        var pending = new PendingContent(content, preventEmptyLines, trailingLineBreakCount);
 
         var currentContext = CurrentContext;
         var enteringContext = !_contextActive && currentContext is not null;
 
         if (enteringContext)
         {
-            _pendingContent = _pendingContent.Add(pendingContext);
-
             RunInContext(() =>
             {
-                currentContext!.OnAppend(content);
+                currentContext!.Append(pending);
             });
         }
         else
         {
-            var savedPending = _pendingContent;
-            _pendingContent = [pendingContext];
-            AppendPendingContent();
-            _pendingContent = savedPending;
+            Append(pending);
         }
     }
 
-    internal void AppendPendingContent()
+    private void Append(PendingContent pending)
     {
         var leadingLineBreaks = _trailingLineBreaks;
 
-        foreach (var pending in _pendingContent)
+        (string content, bool preventEmptyLines, int trailingLineBreaks) = pending;
+
+        if (content.Length > 0)
         {
-            (string content, bool preventEmptyLines, int trailingLineBreaks) = pending;
+            AppendLineBreaks(leadingLineBreaks, preventEmptyLines);
+            leadingLineBreaks = 0;
 
-            if (content.Length > 0)
-            {
-                AppendLineBreaks(leadingLineBreaks, preventEmptyLines);
-                leadingLineBreaks = 0;
-
-                _sb.Append(content);
-            }
-
-            leadingLineBreaks += trailingLineBreaks;
+            _sb.Append(content);
         }
 
-        _pendingContent = ImmutableArray<PendingContent>.Empty;
+        leadingLineBreaks += trailingLineBreaks;
+
         _trailingLineBreaks = leadingLineBreaks;
     }
 
     private void AppendLineBreaks(int count, bool preventEmptyLines)
     {
         var lineBreaks = !preventEmptyLines
-                ? count
-                : Math.Min(count, 1);
+            ? count
+            : Math.Min(count, 1);
 
         for (var i = 0; i < lineBreaks; i++)
         {
@@ -94,18 +87,10 @@ internal partial class CodeWriter
 
         if (lineBreaks > 0)
         {
-            AppendIndent();
+            _sb.Append(GetIndent(_indent));
         }
 
         _trailingLineBreaks = 0;
-    }
-
-    private void AppendIndent()
-    {
-        if (_indent > 0)
-        {
-            _sb.Append(GetIndent());
-        }
     }
 
     public CodeWriter Indent()
@@ -155,7 +140,11 @@ internal partial class CodeWriter
         return this;
     }
 
-    private string GetIndent() => string.Join("", Enumerable.Range(0, _indent).Select(_ => "    "));
+    private static string GetIndent(int level) => IndentCache.GetOrAdd(
+        level,
+        static (indent) => indent > 0
+            ? string.Join("", Enumerable.Range(0, indent).Select(_ => "    "))
+            : string.Empty);
 
 
     private abstract class CodeWriterContext : IDisposable
@@ -174,9 +163,10 @@ internal partial class CodeWriter
 
         public virtual void BeginContext() { }
         public virtual void EndContext() { }
-        public virtual void OnAppend(string content)
+
+        public virtual void Append(PendingContent content)
         {
-            Writer.AppendPendingContent();
+            Writer.Append(content);
         }
     }
 }

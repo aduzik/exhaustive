@@ -56,7 +56,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteConstructor(UnionTypeContext context)
         {
-            (_, string unionTypeName, ImmutableArray<PropertyContext> properties, bool hasReferenceTypes) = context;
+            (_, string unionTypeName, _, bool hasReferenceTypes) = context;
             const string refParameterName = "objRef";
 
             using (writer
@@ -119,7 +119,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteStateInterface(UnionTypeContext context)
         {
-            (_, _, ImmutableArray<PropertyContext> properties, bool hasReferenceTypes) = context;
+            (_, _, ImmutableArray<PropertyContext> properties, _) = context;
 
             using (writer
                        .AppendLine($"file interface {StateInterfaceType}")
@@ -136,8 +136,6 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteStateStruct(UnionTypeContext context)
         {
-            var (_, _, properties, _) = context;
-
             writer
                 .AppendLine(EditorBrowsableAttributeText)
                 .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}");
@@ -290,29 +288,5 @@ internal static class CodeWriterHelpers
     {
         public IEnumerable<PropertyContext> ValueProperties =>
             context.Properties.Where(p => !p.Nullability.HasFlag(TypeNullability.ReferenceType));
-    }
-
-    private sealed class BlankLineDelimitedWriter(CodeWriter writer, int count = 1) : IDelimitedWriter
-    {
-        private bool _first = true;
-
-        public IDelimitedWriter AppendLine(string line)
-        {
-            if (!_first)
-            {
-                for (var i = 0; i < count; i++)
-                {
-                    writer.AppendLine();
-                }
-            }
-
-            _first = false;
-
-            writer.AppendLine(line);
-
-            return this;
-        }
-
-        public void Dispose() { }
     }
 }
