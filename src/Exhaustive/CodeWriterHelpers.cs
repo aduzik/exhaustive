@@ -93,7 +93,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteEnum(UnionTypeContext context)
         {
-            (_, string typeName, ImmutableArray<PropertyContext> properties, _) = context;
+            (_, string typeName, ImmutableList<PropertyContext> properties, _) = context;
             using (writer
                        .AppendLine($"public enum {GetEnumName(typeName)}")
                        .BeginBlock())
@@ -111,7 +111,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteStateInterface(UnionTypeContext context)
         {
-            (_, _, ImmutableArray<PropertyContext> properties, _) = context;
+            (_, _, ImmutableList<PropertyContext> properties, _) = context;
 
             using (writer
                        .AppendLine($"file interface {StateInterfaceType}")
@@ -192,7 +192,7 @@ internal static class CodeWriterHelpers
 
         private CodeWriter WriteStateInterfaceImplementation(UnionTypeContext context)
         {
-            var (_, _, properties, hasReferenceTypes) = context;
+            (_, _, ImmutableList<PropertyContext> properties, bool hasReferenceTypes) = context;
             WriteStateStructConstructor().AppendLine();
 
             foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
@@ -273,6 +273,6 @@ internal static class CodeWriterHelpers
     extension(UnionTypeContext context)
     {
         private IEnumerable<PropertyContext> ValueProperties =>
-            context.Properties.Where(p => !p.Nullability.HasFlag(TypeNullability.ReferenceType));
+            ((ImmutableList<PropertyContext>)context.Properties).Where(p => !p.Nullability.HasFlag(TypeNullability.ReferenceType));
     }
 }

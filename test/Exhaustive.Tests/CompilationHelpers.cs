@@ -3,11 +3,10 @@ using System.Collections.Immutable;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.Testing;
-using Microsoft.CodeAnalysis.Text;
 
 namespace Exhaustive.Tests;
 
-using GeneratedSourceArgument = (Type sourceGeneratorType, string filename, SourceText content);
+using GeneratedSourceArgument = (Type sourceGeneratorType, string filename, string content);
 
 public static class CompilationHelpers
 {
@@ -46,7 +45,7 @@ public static class CompilationHelpers
             var targetTree = generatedTree
                 .Single(t => Path.GetFileName(t.FilePath).Equals(fileName, StringComparison.Ordinal));
             var sourceText = await targetTree.GetTextAsync(cancellationToken);
-            return (typeof(UnionSourceGenerator), fileName, sourceText);
+            return (typeof(UnionSourceGenerator), fileName, sourceText.ToString());
         }
     }
 

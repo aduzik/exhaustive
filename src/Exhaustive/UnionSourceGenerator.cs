@@ -52,7 +52,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
                             prop.DeclaredAccessibility,
                             prop.Name);
                     })
-                    .ToImmutableArray();
+                    .ToImmutableList();
 
                 return new UnionTypeContext(
                     symbol.ContainingNamespace.Name,
@@ -74,9 +74,9 @@ public class UnionSourceGenerator : IIncrementalGenerator
 
     private static void GenerateUnion(SourceProductionContext productionContext, UnionTypeContext record)
     {
-        (string @namespace, string typeName, ImmutableArray<PropertyContext> properties, _) = record;
+        (string @namespace, string typeName, ImmutableList<PropertyContext> properties, _) = record;
 
-        if (properties.IsDefaultOrEmpty)
+        if (properties.IsEmpty)
         {
             return;
         }
@@ -137,7 +137,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
 internal record UnionTypeContext(
     string Namespace,
     string TypeName,
-    ImmutableArray<PropertyContext> Properties,
+    ListWrapper<PropertyContext> Properties,
     bool HasReferenceTypes);
 
 [Flags]
