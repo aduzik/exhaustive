@@ -8,7 +8,7 @@ namespace Exhaustive;
 internal static class CodeWriterHelpers
 {
     private static readonly Regex VariableRegex =
-        new("^(?<prefix>[A-Z]+[a-z0-9]*)[A-Z_][a-z0-9_]*", RegexOptions.Compiled);
+        new("^(?<prefix>[A-Z]+[a-z0-9]*)([A-Z_][a-z0-9_])*", RegexOptions.Compiled);
 
     public static string GetHintFileName(UnionTypeContext context) =>
         $"{context.Namespace}.{context.TypeName}.g.cs";
@@ -45,6 +45,41 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteNullableDirective() =>
             writer.AppendLine("#nullable enable");
+
+        public CodeWriter WriteEnum(UnionTypeContext context)
+        {
+            (_, string typeName, ImmutableList<PropertyContext> properties, _) = context;
+            using (writer
+                       .AppendLine($"public enum {GetEnumName(typeName)}")
+                       .BeginBlock())
+            {
+                writer.AppendLine($"{UndefinedKind},");
+
+                foreach ((_, _, _, string name) in properties)
+                {
+                    writer.AppendLine($"{name},");
+                }
+            }
+
+            return writer;
+        }
+
+        public CodeWriter WriteStateInterface(UnionTypeContext context)
+        {
+            (_, _, ImmutableList<PropertyContext> properties, _) = context;
+
+            using (writer
+                       .AppendLine($"file interface {StateInterfaceType}")
+                       .BeginBlock())
+            {
+                foreach ((string typeName, _, _, string name) in properties)
+                {
+                    writer.AppendLine($"{typeName} {name} {{ get; }}");
+                }
+            }
+
+            return writer;
+        }
 
         public CodeWriter WriteConstructor(UnionTypeContext context)
         {
@@ -91,50 +126,44 @@ internal static class CodeWriterHelpers
             return writer;
         }
 
-        public CodeWriter WriteEnum(UnionTypeContext context)
+        public CodeWriter WriteFactoryMethods(UnionTypeContext context)
         {
-            (_, string typeName, ImmutableList<PropertyContext> properties, _) = context;
-            using (writer
-                       .AppendLine($"public enum {GetEnumName(typeName)}")
-                       .BeginBlock())
-            {
-                writer.AppendLine("Undefined,");
+            (_, string unionTypeName, ImmutableList<PropertyContext> properties, bool hasReferenceTypes) = context;
+            var valueProperties = context.ValueProperties.ToImmutableList();
 
-                foreach ((_, _, _, string name) in properties)
+            foreach ((string typeName, TypeNullability propertyFlags, _, string name) in properties)
+            {
+                var methodName = $"From{name}";
+                var parameterName = GetParameterName(name);
+                var kind = $"{GetEnumName(unionTypeName)}.{name}";
+
+                using (writer
+                           .AppendLine($"public static {unionTypeName} {methodName}({typeName} {parameterName})")
+                           .BeginBlock())
                 {
-                    writer.AppendLine($"{name},");
+                    using (writer.Append($"return new {unionTypeName}")
+                               .BeginDelimitedList(closeToken: ");"))
+                    {
+                        writer.Append(kind);
+
+                        foreach (var valueProperty in valueProperties)
+                        {
+                            writer.Append(valueProperty.Name == name
+                                ? parameterName
+                                : "default");
+                        }
+
+                        if (hasReferenceTypes)
+                        {
+                            writer.Append(propertyFlags.HasFlag(TypeNullability.ReferenceType)
+                                ? parameterName
+                                : "default");
+                        }
+                    }
+
                 }
-            }
 
-            return writer;
-        }
-
-        public CodeWriter WriteStateInterface(UnionTypeContext context)
-        {
-            (_, _, ImmutableList<PropertyContext> properties, _) = context;
-
-            using (writer
-                       .AppendLine($"file interface {StateInterfaceType}")
-                       .BeginBlock())
-            {
-                foreach ((string typeName, _, _, string name) in properties)
-                {
-                    writer.AppendLine($"{typeName} {name} {{ get; }}");
-                }
-            }
-
-            return writer;
-        }
-
-        public CodeWriter WriteStateStruct(UnionTypeContext context)
-        {
-            writer
-                .AppendLine(EditorBrowsableAttributeText)
-                .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}");
-            using (writer.BeginBlock())
-            {
-                writer.WriteStateFields(context).AppendLine();
-                writer.WriteStateInterfaceImplementation(context);
+                writer.AppendLine();
             }
 
             return writer;
@@ -169,6 +198,93 @@ internal static class CodeWriterHelpers
             }
 
             writer.AppendLine();
+
+            return writer;
+        }
+
+        public CodeWriter WriteMatchMethods(UnionTypeContext context)
+        {
+            (string _, string typeName, ImmutableList<PropertyContext> properties, _) = context;
+
+            WriteMethod(
+                getParameter: static property => $"global::System.Func<{property.TypeName}, T> {GetFuncParameter(property.Name)}",
+                getWhenClause: null);
+
+            writer.AppendLine();
+
+            WriteMethod(
+                getParameter: static (property) => $"global::System.Func<{property.TypeName}, T>? {GetFuncParameter(property.Name)} = null",
+                getWhenClause: static property => $"{GetFuncParameter(property.Name)} is not null",
+                defaults: ("global::System.Func<T> defaultFunc", "defaultFunc()"));
+
+            return writer;
+
+            void WriteMethod(
+                Func<PropertyContext, string> getParameter,
+                Func<PropertyContext, string>? getWhenClause,
+                (string defaultParam, string defaultExpression)? defaults = null)
+            {
+
+                writer.AppendLine("public T Match<T>");
+                using (writer.BeginDelimitedList())
+                {
+                    if (defaults.HasValue)
+                    {
+                        writer.Append(defaults.Value.defaultParam);
+                    }
+
+                    foreach (var property in properties)
+                    {
+                        writer.Append(getParameter(property));
+                    }
+                }
+
+                using (writer.BeginBlock())
+                {
+                    writer
+                        .AppendLine($"return {KindField} switch");
+                    using (writer.BeginBlock(closeToken: "};"))
+                    {
+                        writer.AppendLine(
+                            $"{GetEnumName(typeName)}.{UndefinedKind} => throw new global::System.InvalidOperationException(),");
+                        foreach (var property in properties)
+                        {
+                            var whenClause = getWhenClause?.Invoke(property);
+
+                            writer.Append($"{GetEnumName(typeName)}.{property.Name} ");
+                            if (whenClause is not null)
+                            {
+                                writer.Append($"when ({whenClause}) ");
+                            }
+
+                            writer
+                                .Append("=> ")
+                                .Append($"{GetFuncParameter(property.Name)}({StateAccessor}.{property.Name})")
+                                .AppendLine(",");
+                        }
+                        writer
+                            .Append("_ => ")
+                            .Append(defaults.HasValue
+                                ? defaults.Value.defaultExpression
+                                : "throw new global::System.InvalidOperationException()")
+                            .AppendLine(",");
+                    }
+                }
+            }
+
+            static string GetFuncParameter(string name) => GetParameterName(name) + "Func";
+        }
+
+        public CodeWriter WriteStateStruct(UnionTypeContext context)
+        {
+            writer
+                .AppendLine(EditorBrowsableAttributeText)
+                .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}");
+            using (writer.BeginBlock())
+            {
+                writer.WriteStateFields(context).AppendLine();
+                writer.WriteStateInterfaceImplementation(context);
+            }
 
             return writer;
         }

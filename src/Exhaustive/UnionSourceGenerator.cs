@@ -108,6 +108,8 @@ public class UnionSourceGenerator : IIncrementalGenerator
                 }
 
                 cw.WriteConstructor(record).AppendLine();
+                cw.WriteFactoryMethods(record).AppendLine();
+                cw.WriteMatchMethods(record).AppendLine();
                 cw.WriteStateStruct(record);
             }
         }

@@ -53,6 +53,51 @@ namespace InMemoryTestAssembly
                 objRef);
         }
 
+        public static TestStruct FromStringValue(string stringValue)
+        {
+            return new TestStruct(
+                TestStructKind.StringValue,
+                default,
+                stringValue);
+        }
+
+        public static TestStruct FromIntValue(int intValue)
+        {
+            return new TestStruct(
+                TestStructKind.IntValue,
+                intValue,
+                default);
+        }
+
+        public T Match<T>
+        (
+            global::System.Func<string, T> stringValueFunc,
+            global::System.Func<int, T> intValueFunc)
+        {
+            return __exhaustive_kind__ switch
+            {
+                TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
+                TestStructKind.StringValue => stringValueFunc(((IExhaustiveState)__exhaustive_state__).StringValue),
+                TestStructKind.IntValue => intValueFunc(((IExhaustiveState)__exhaustive_state__).IntValue),
+                _ => throw new global::System.InvalidOperationException(),
+            };
+        }
+
+        public T Match<T>
+        (
+            global::System.Func<T> defaultFunc,
+            global::System.Func<string, T>? stringValueFunc = null,
+            global::System.Func<int, T>? intValueFunc = null)
+        {
+            return __exhaustive_kind__ switch
+            {
+                TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
+                TestStructKind.StringValue when (stringValueFunc is not null) => stringValueFunc(((IExhaustiveState)__exhaustive_state__).StringValue),
+                TestStructKind.IntValue when (intValueFunc is not null) => intValueFunc(((IExhaustiveState)__exhaustive_state__).IntValue),
+                _ => defaultFunc(),
+            };
+        }
+
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly struct ExhaustiveState : IExhaustiveState
         {
