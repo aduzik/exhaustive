@@ -30,4 +30,29 @@ public class FactoryTests
         await Assert.That(pet.Kind).IsEqualTo(PetKind.Dog);
         await Assert.That(pet.Dog).IsSameReferenceAs(dog);
     }
+
+    [Test]
+    public async Task ImplicitOperatorCastsToKindType()
+    {
+        Dog expected = new();
+
+        Pet pet = Pet.FromDog(expected);
+
+        Dog kind = pet;
+
+        await Assert.That(kind).IsSameReferenceAs(expected);
+    }
+
+    [Test]
+    public async Task ImplicitOperatorThrowsForInvalidKind()
+    {
+        Pet pet = Pet.FromCat(new Cat());
+
+        void Act()
+        {
+            Dog dog = pet;
+        }
+
+        await Assert.That(Act).Throws<InvalidCastException>();
+    }
 }

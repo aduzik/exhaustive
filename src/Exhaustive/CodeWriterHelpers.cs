@@ -172,15 +172,28 @@ internal static class CodeWriterHelpers
         public CodeWriter WriteConversionOperators(UnionTypeContext context)
         {
             (string _, string unionTypeName, ImmutableList<PropertyContext> properties, _) = context;
+            var enumType = GetEnumName(unionTypeName);
+            const string unionStateAccessor = $"(({StateInterfaceType})union.{StateField})";
 
             foreach (var property in properties)
             {
-                (string typeName, _, _, string name) = property;
+                (string typeName, TypeNullability propertyFlags, _, string name) = property;
                 var parameterName = GetParameterName(name);
+
                 using (writer.AppendLine($"public static implicit operator {unionTypeName}({typeName} {parameterName})")
                            .BeginBlock())
                 {
                     writer.WriteReturnNewUnionStatement(context, property);
+                }
+
+                using (writer.AppendLine($"public static implicit operator {typeName}({unionTypeName} union)")
+                           .BeginBlock())
+                {
+                    writer.AppendLine($"return union.{KindField} == {enumType}.{name}")
+                        .Indent()
+                        .AppendLine($"? ({typeName})({unionStateAccessor}).{name}")
+                        .AppendLine(": throw new global::System.InvalidCastException();")
+                        .Unindent();
                 }
             }
 
