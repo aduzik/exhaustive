@@ -98,6 +98,21 @@ namespace InMemoryTestAssembly
             };
         }
 
+        public static implicit operator TestStruct(string stringValue)
+        {
+            return new TestStruct(
+                TestStructKind.StringValue,
+                default,
+                stringValue);
+        }
+        public static implicit operator TestStruct(int intValue)
+        {
+            return new TestStruct(
+                TestStructKind.IntValue,
+                intValue,
+                default);
+        }
+
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly struct ExhaustiveState : IExhaustiveState
         {

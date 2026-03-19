@@ -19,4 +19,15 @@ public class FactoryTests
 
         await Assert.That(dog.Kind).IsEqualTo(PetKind.Dog);
     }
+
+    [Test]
+    public async Task ImplicitOperatorsCreateUnionWithCorrectKindAndValue()
+    {
+        Dog dog = new Dog();
+
+        Pet pet = dog;
+
+        await Assert.That(pet.Kind).IsEqualTo(PetKind.Dog);
+        await Assert.That(pet.Dog).IsSameReferenceAs(dog);
+    }
 }

@@ -169,6 +169,56 @@ internal static class CodeWriterHelpers
             return writer;
         }
 
+        public CodeWriter WriteConversionOperators(UnionTypeContext context)
+        {
+            (string _, string unionTypeName, ImmutableList<PropertyContext> properties, _) = context;
+
+            foreach (var property in properties)
+            {
+                (string typeName, _, _, string name) = property;
+                var parameterName = GetParameterName(name);
+                using (writer.AppendLine($"public static implicit operator {unionTypeName}({typeName} {parameterName})")
+                           .BeginBlock())
+                {
+                    writer.WriteReturnNewUnionStatement(context, property);
+                }
+            }
+
+            return writer;
+        }
+
+        private CodeWriter WriteReturnNewUnionStatement(UnionTypeContext context, PropertyContext property)
+        {
+            (_, string unionTypeName, _, bool hasReferenceTypes) = context;
+            (_, TypeNullability propertyFlags, _, string name) = property;
+
+            var valueProperties = context.ValueProperties;
+            var kind = $"{GetEnumName(unionTypeName)}.{name}";
+            var parameterName = GetParameterName(name);
+
+            using (writer.Append($"return new {unionTypeName}")
+                       .BeginDelimitedList(closeToken: ");"))
+            {
+                writer.Append(kind);
+
+                foreach (var valueProperty in valueProperties)
+                {
+                    writer.Append(valueProperty.Name == name
+                        ? parameterName
+                        : "default");
+                }
+
+                if (hasReferenceTypes)
+                {
+                    writer.Append(propertyFlags.HasFlag(TypeNullability.ReferenceType)
+                        ? parameterName
+                        : "default");
+                }
+            }
+
+            return writer;
+        }
+
         public CodeWriter WriteKindProperty(UnionTypeContext context)
         {
             (_, string typeName, _, _) = context;
