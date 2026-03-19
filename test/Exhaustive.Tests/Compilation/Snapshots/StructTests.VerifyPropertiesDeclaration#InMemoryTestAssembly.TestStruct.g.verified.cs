@@ -105,12 +105,14 @@ namespace InMemoryTestAssembly
                 default,
                 stringValue);
         }
+
         public static implicit operator string(TestStruct union)
         {
             return union.__exhaustive_kind__ == TestStructKind.StringValue
                 ? (string)(((IExhaustiveState)union.__exhaustive_state__)).StringValue
                 : throw new global::System.InvalidCastException();
         }
+
         public static implicit operator TestStruct(int intValue)
         {
             return new TestStruct(
@@ -118,6 +120,7 @@ namespace InMemoryTestAssembly
                 intValue,
                 default);
         }
+
         public static implicit operator int(TestStruct union)
         {
             return union.__exhaustive_kind__ == TestStructKind.IntValue

@@ -36,6 +36,9 @@ internal static class CodeWriterHelpers
         return typeName + "Kind";
     }
 
+    private static string GetEnumName(UnionTypeContext context) =>
+        GetEnumName(context.TypeName);
+
     private static string GetInterfaceSymbolName(string symbol) => $"{StateInterfaceType}.{symbol}";
 
     extension(CodeWriter writer)
@@ -48,9 +51,9 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteEnum(UnionTypeContext context)
         {
-            (_, string typeName, ImmutableList<PropertyContext> properties, _) = context;
+            (_, _, ImmutableList<PropertyContext> properties, _) = context;
             using (writer
-                       .AppendLine($"public enum {GetEnumName(typeName)}")
+                       .AppendLine($"public enum {GetEnumName(context)}")
                        .BeginBlock())
             {
                 writer.AppendLine($"{UndefinedKind},");
@@ -90,7 +93,7 @@ internal static class CodeWriterHelpers
                        .Append($"private {unionTypeName}")
                        .BeginDelimitedList())
             {
-                writer.Append($"{GetEnumName(unionTypeName)} kind");
+                writer.Append($"{GetEnumName(context)} kind");
 
                 foreach ((string type, _, _, string name) in context.ValueProperties)
                 {
@@ -135,7 +138,7 @@ internal static class CodeWriterHelpers
             {
                 var methodName = $"From{name}";
                 var parameterName = GetParameterName(name);
-                var kind = $"{GetEnumName(unionTypeName)}.{name}";
+                var kind = $"{GetEnumName(context)}.{name}";
 
                 using (writer
                            .AppendLine($"public static {unionTypeName} {methodName}({typeName} {parameterName})")
@@ -172,41 +175,51 @@ internal static class CodeWriterHelpers
         public CodeWriter WriteConversionOperators(UnionTypeContext context)
         {
             (string _, string unionTypeName, ImmutableList<PropertyContext> properties, _) = context;
-            var enumType = GetEnumName(unionTypeName);
+            var enumType = GetEnumName(context);
             const string unionStateAccessor = $"(({StateInterfaceType})union.{StateField})";
 
             foreach (var property in properties)
             {
-                (string typeName, TypeNullability propertyFlags, _, string name) = property;
-                var parameterName = GetParameterName(name);
-
-                using (writer.AppendLine($"public static implicit operator {unionTypeName}({typeName} {parameterName})")
-                           .BeginBlock())
-                {
-                    writer.WriteReturnNewUnionStatement(context, property);
-                }
-
-                using (writer.AppendLine($"public static implicit operator {typeName}({unionTypeName} union)")
-                           .BeginBlock())
-                {
-                    writer.AppendLine($"return union.{KindField} == {enumType}.{name}")
-                        .Indent()
-                        .AppendLine($"? ({typeName})({unionStateAccessor}).{name}")
-                        .AppendLine(": throw new global::System.InvalidCastException();")
-                        .Unindent();
-                }
+                WriteCastToUnionTypeOperator(property);
+                WriteCastToKindOperator(property);
             }
 
             return writer;
+
+            void WriteCastToUnionTypeOperator(PropertyContext property)
+            {
+                (string typeName, _, _, string name) = property;
+                var parameterName = GetParameterName(name);
+
+                using (writer.AppendLine($"public static implicit operator {unionTypeName}({typeName} {parameterName})")
+                           .BeginBlock(trailingBlankLine: true))
+                {
+                    writer.WriteReturnNewUnionStatement(context, property);
+                }
+            }
+
+            void WriteCastToKindOperator(PropertyContext property)
+            {
+                (string typeName, _, _, string name) = property;
+
+                using (writer.AppendLine($"public static implicit operator {typeName}({unionTypeName} union)")
+                           .BeginBlock(trailingBlankLine: true))
+                {
+                    writer.AppendLine($"return union.{KindField} == {enumType}.{name}")
+                        .WriteIndented(indented => indented
+                            .AppendLine($"? ({typeName})({unionStateAccessor}).{name}")
+                            .AppendLine(": throw new global::System.InvalidCastException();"));
+                }
+            }
         }
 
-        private CodeWriter WriteReturnNewUnionStatement(UnionTypeContext context, PropertyContext property)
+        private void WriteReturnNewUnionStatement(UnionTypeContext context, PropertyContext property)
         {
             (_, string unionTypeName, _, bool hasReferenceTypes) = context;
             (_, TypeNullability propertyFlags, _, string name) = property;
 
             var valueProperties = context.ValueProperties;
-            var kind = $"{GetEnumName(unionTypeName)}.{name}";
+            var kind = $"{GetEnumName(context)}.{name}";
             var parameterName = GetParameterName(name);
 
             using (writer.Append($"return new {unionTypeName}")
@@ -228,17 +241,14 @@ internal static class CodeWriterHelpers
                         : "default");
                 }
             }
-
-            return writer;
         }
 
         public CodeWriter WriteKindProperty(UnionTypeContext context)
         {
-            (_, string typeName, _, _) = context;
-            return writer.AppendLine($"public {GetEnumName(typeName)} {KindProperty} => {KindField};");
+            return writer.AppendLine($"public {GetEnumName(context)} {KindProperty} => {KindField};");
         }
 
-        public CodeWriter WritePropertyDeclaration(string typeName, PropertyContext property)
+        public CodeWriter WritePropertyDeclaration(string unionTypeName, PropertyContext property)
         {
             (string type, _, Accessibility accessibility, string name) = property;
 
@@ -253,11 +263,10 @@ internal static class CodeWriterHelpers
                        .AppendLine($"{modifier} partial {type} {name}")
                        .BeginBlock())
             {
-                writer.AppendLine($"get => {KindField} == {GetEnumName(typeName)}.{name}")
-                    .Indent()
-                    .AppendLine($"? {GetStateProperty(name)}")
-                    .AppendLine(": throw new InvalidOperationException();")
-                    .Unindent();
+                writer.AppendLine($"get => {KindField} == {GetEnumName(unionTypeName)}.{name}")
+                    .WriteIndented(indented => indented
+                        .AppendLine($"? {GetStateProperty(name)}")
+                        .AppendLine(": throw new InvalidOperationException();"));
             }
 
             writer.AppendLine();
@@ -267,7 +276,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteMatchMethods(UnionTypeContext context)
         {
-            (string _, string typeName, ImmutableList<PropertyContext> properties, _) = context;
+            ImmutableList<PropertyContext> properties = context.Properties;
 
             WriteMethod(
                 getParameter: static property => $"global::System.Func<{property.TypeName}, T> {GetFuncParameter(property.Name)}",
@@ -309,12 +318,12 @@ internal static class CodeWriterHelpers
                     using (writer.BeginBlock(closeToken: "};"))
                     {
                         writer.AppendLine(
-                            $"{GetEnumName(typeName)}.{UndefinedKind} => throw new global::System.InvalidOperationException(),");
+                            $"{GetEnumName(context)}.{UndefinedKind} => throw new global::System.InvalidOperationException(),");
                         foreach (var property in properties)
                         {
                             var whenClause = getWhenClause?.Invoke(property);
 
-                            writer.Append($"{GetEnumName(typeName)}.{property.Name} ");
+                            writer.Append($"{GetEnumName(context)}.{property.Name} ");
                             if (whenClause is not null)
                             {
                                 writer.Append($"when ({whenClause}) ");
@@ -363,13 +372,13 @@ internal static class CodeWriterHelpers
 
             if (hasReferenceTypes)
             {
-                writer.AppendLine("private readonly object? _ref;");
+                writer.AppendLine($"private readonly object? {StateRefField};");
             }
 
             return writer;
         }
 
-        private CodeWriter WriteStateInterfaceImplementation(UnionTypeContext context)
+        private void WriteStateInterfaceImplementation(UnionTypeContext context)
         {
             (_, _, ImmutableList<PropertyContext> properties, bool hasReferenceTypes) = context;
             WriteStateStructConstructor().AppendLine();
@@ -377,13 +386,13 @@ internal static class CodeWriterHelpers
             foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
             {
                 var fieldReference = nullability.HasFlag(TypeNullability.ReferenceType)
-                    ? $"({typeName})_ref" + (!nullability.HasFlag(TypeNullability.Nullable) ? "!" : string.Empty)
+                    ? $"({typeName}){StateRefField}" + (!nullability.HasFlag(TypeNullability.Nullable) ? "!" : string.Empty)
                     : GetStateFieldName(name);
 
                 writer.AppendLine($"{typeName} {GetInterfaceSymbolName(name)} => {fieldReference};");
             }
 
-            return writer;
+            return;
 
             CodeWriter WriteStateStructConstructor()
             {
@@ -411,7 +420,7 @@ internal static class CodeWriterHelpers
 
                     if (hasReferenceTypes)
                     {
-                        writer.AppendLine($"this._ref = objRef;");
+                        writer.AppendLine($"this.{StateRefField} = objRef;");
                     }
                 }
 
@@ -421,8 +430,6 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteUnionFields(UnionTypeContext context)
         {
-            (_, string typeName, _, _) = context;
-
             using (var groupedLines = writer.BeginGroupedLines())
             {
                 groupedLines
@@ -430,7 +437,7 @@ internal static class CodeWriterHelpers
                     {
                         writer
                             .WriteEditorBrowsableAttribute()
-                            .AppendLine($"private readonly {GetEnumName(typeName)} {KindField};");
+                            .AppendLine($"private readonly {GetEnumName(context)} {KindField};");
                     })
                     .WriteGrouped(writer =>
                     {

@@ -11,6 +11,7 @@ public static class Constants
     public const string GeneratorVersion = "1.0.0.0";
     public const string StateAccessor = $"(({StateInterfaceType}){StateField})";
     public const string UndefinedKind = "Undefined";
+    public const string StateRefField = "_ref";
 
     public const string GeneratedAttributeText =
         $"""[global::System.CodeDom.Compiler.GeneratedCodeAttribute("{GeneratorName}", "{GeneratorVersion}")]""";
