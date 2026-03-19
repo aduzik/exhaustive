@@ -12,11 +12,8 @@ internal partial class CodeWriter
         return this;
     }
 
-    private class IndentedLinesContext : CodeWriterContext
+    private class IndentedLinesContext(CodeWriter writer) : CodeWriterContext(writer)
     {
-        public IndentedLinesContext(CodeWriter writer)
-            : base(writer) { }
-
         public override void BeginContext()
         {
             Writer.Indent();

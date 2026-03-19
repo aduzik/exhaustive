@@ -18,7 +18,7 @@ namespace InMemoryTestAssembly
     }
 
     [global::System.CodeDom.Compiler.GeneratedCodeAttribute("Exhaustive.UnionSourceGenerator", "1.0.0.0")]
-    partial struct TestStruct
+    partial struct TestStruct : global::System.IEquatable<TestStruct>
     {
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly TestStructKind __exhaustive_kind__;
@@ -128,8 +128,43 @@ namespace InMemoryTestAssembly
                 : throw new global::System.InvalidCastException();
         }
 
+        public override int GetHashCode()
+        {
+            return HashCode.Combine(
+                __exhaustive_kind__,
+                __exhaustive_state__);
+        }
+
+        public bool Equals(TestStruct other)
+        {
+            return 
+            (
+                __exhaustive_kind__ == other.__exhaustive_kind__ &&
+                __exhaustive_state__.Equals(other.__exhaustive_state__));
+        }
+
+        public override bool Equals(object? other)
+        {
+            if (other is not TestStruct otherUnion)
+            {
+                return false;
+            }
+
+            return Equals(otherUnion);
+        }
+
+        public static bool operator ==(TestStruct left, TestStruct right)
+        {
+            return left.Equals(right);
+        }
+
+        public static bool operator !=(TestStruct left, TestStruct right)
+        {
+            return !left.Equals(right);
+        }
+
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
-        private readonly struct ExhaustiveState : IExhaustiveState
+        private readonly struct ExhaustiveState : IExhaustiveState, global::System.IEquatable<ExhaustiveState>
         {
             private readonly int _intValue;
             private readonly object? _ref;
@@ -144,6 +179,31 @@ namespace InMemoryTestAssembly
 
             string IExhaustiveState.StringValue => (string)_ref!;
             int IExhaustiveState.IntValue => _intValue;
+
+            public override int GetHashCode()
+            {
+                global::System.HashCode hashCode = new global::System.HashCode();
+                hashCode.Add(_intValue);
+                hashCode.Add(_ref);
+                return hashCode.ToHashCode();
+            }
+
+            public bool Equals(ExhaustiveState other)
+            {
+                return (
+                    _intValue.Equals(other._intValue) &&
+                    Equals(_ref, other._ref));
+            }
+
+            public override bool Equals(object? other)
+            {
+                if (other is not ExhaustiveState otherState)
+                {
+                    return false;
+                }
+
+                return Equals(otherState);
+            }
         }
     }
 }

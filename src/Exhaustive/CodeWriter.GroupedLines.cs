@@ -7,16 +7,14 @@ internal interface IGroupedLinesContext : IDisposable
 
 internal partial class CodeWriter
 {
-    public IGroupedLinesContext BeginGroupedLines() =>
-        PushContext(new GroupedLinesContext(this));
+    public IGroupedLinesContext BeginGroupedLines(bool trailingBlankLine = true) =>
+        PushContext(new GroupedLinesContext(this, trailingBlankLine));
 
-    private class GroupedLinesContext : CodeWriterContext, IGroupedLinesContext
+    private class GroupedLinesContext(CodeWriter writer, bool trailingBlankLine) : CodeWriterContext(writer), IGroupedLinesContext
     {
         private bool _inGroup;
         private bool _firstGroup = true;
         private readonly List<PendingContent> _groupedLines = [];
-
-        public GroupedLinesContext(CodeWriter writer) : base(writer) { }
 
         public IGroupedLinesContext WriteGrouped(Action<CodeWriter> writeAction)
         {
@@ -59,6 +57,14 @@ internal partial class CodeWriter
             }
 
             _groupedLines.Add(content);
+        }
+
+        public override void EndContext()
+        {
+            if (!_firstGroup && trailingBlankLine)
+            {
+                Writer.AppendLine();
+            }
         }
     }
 }

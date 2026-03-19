@@ -3,28 +3,18 @@ namespace Exhaustive;
 internal partial class CodeWriter
 {
     public IDisposable BeginDelimitedList(string delimiter = ",", string openToken = "(",
-        string closeToken = ")") =>
-        PushContext(new DelimitedContext(this, openToken, closeToken, delimiter));
+        string closeToken = ")", bool appendStatementTerminator = false) =>
+        PushContext(new DelimitedContext(this, openToken, closeToken, delimiter, appendStatementTerminator));
 
-    private class DelimitedContext : CodeWriterContext
+    private class DelimitedContext(CodeWriter writer, string openToken, string closeToken, string delimiter, bool appendStatementTerminator)
+        : CodeWriterContext(writer)
     {
         private bool _isEmpty = true;
-        private readonly string _openToken;
-        private readonly string _closeToken;
-        private readonly string _delimiter;
-
-        public DelimitedContext(CodeWriter writer, string openToken, string closeToken, string delimiter)
-            : base(writer)
-        {
-            _openToken = openToken;
-            _closeToken = closeToken;
-            _delimiter = delimiter;
-        }
 
         public override void BeginContext()
         {
             Writer
-                .AppendLine(_openToken)
+                .AppendLine(openToken)
                 .Indent();
         }
 
@@ -32,7 +22,7 @@ internal partial class CodeWriter
         {
             if (!_isEmpty)
             {
-                Writer.AppendLine(_delimiter);
+                Writer.AppendLine(delimiter);
             }
 
             Writer.Append(content);
@@ -44,7 +34,14 @@ internal partial class CodeWriter
         {
             Writer
                 .Unindent()
-                .AppendLine(_closeToken);
+                .Append(closeToken);
+
+            if (appendStatementTerminator)
+            {
+                Writer.Append(";");
+            }
+
+            Writer.AppendLine();
         }
     }
 }

@@ -112,7 +112,7 @@ internal static class CodeWriterHelpers
 
                 using (writer
                            .Append($"this.{StateField} = new {StateStructType}")
-                           .BeginDelimitedList(closeToken: ");"))
+                           .BeginDelimitedList(appendStatementTerminator: true))
                 {
                     foreach ((_, _, _, string name) in context.ValueProperties)
                     {
@@ -145,7 +145,7 @@ internal static class CodeWriterHelpers
                            .BeginBlock())
                 {
                     using (writer.Append($"return new {unionTypeName}")
-                               .BeginDelimitedList(closeToken: ");"))
+                               .BeginDelimitedList(appendStatementTerminator: true))
                     {
                         writer.Append(kind);
 
@@ -192,7 +192,7 @@ internal static class CodeWriterHelpers
                 var parameterName = GetParameterName(name);
 
                 using (writer.AppendLine($"public static implicit operator {unionTypeName}({typeName} {parameterName})")
-                           .BeginBlock(trailingBlankLine: true))
+                           .BeginBlock())
                 {
                     writer.WriteReturnNewUnionStatement(context, property);
                 }
@@ -203,12 +203,78 @@ internal static class CodeWriterHelpers
                 (string typeName, _, _, string name) = property;
 
                 using (writer.AppendLine($"public static implicit operator {typeName}({unionTypeName} union)")
-                           .BeginBlock(trailingBlankLine: true))
+                           .BeginBlock())
                 {
                     writer.AppendLine($"return union.{KindField} == {enumType}.{name}")
                         .WriteIndented(indented => indented
                             .AppendLine($"? ({typeName})({unionStateAccessor}).{name}")
                             .AppendLine(": throw new global::System.InvalidCastException();"));
+                }
+            }
+        }
+
+        public CodeWriter WriteEquatableImplementation(UnionTypeContext context)
+        {
+            var unionType = context.TypeName;
+
+            WriteGetHashCode();
+            WriteTypedEquals();
+            WriteEqualsOverride();
+            WriteEqualityOperators();
+
+            return writer;
+
+            void WriteGetHashCode()
+            {
+                using (writer.AppendLine("public override int GetHashCode()")
+                           .BeginBlock())
+                {
+                    using (writer.Append("return HashCode.Combine").BeginDelimitedList(appendStatementTerminator: true))
+                    {
+                        writer.Append(KindField);
+                        writer.Append(StateField);
+                    }
+                }
+            }
+
+            void WriteTypedEquals()
+            {
+                using (writer.AppendLine($"public bool Equals({unionType} other)").BeginBlock())
+                {
+                    using (writer.AppendLine("return ")
+                               .BeginDelimitedList(delimiter: " &&", appendStatementTerminator: true))
+                    {
+                        writer.Append($"{KindField} == other.{KindField}");
+                        writer.Append($"{StateField}.Equals(other.{StateField})");
+                    }
+                }
+            }
+
+            void WriteEqualsOverride()
+            {
+                using (writer.AppendLine("public override bool Equals(object? other)").BeginBlock())
+                {
+                    using (writer.AppendLine($"if (other is not {unionType} otherUnion)").BeginBlock())
+                    {
+                        writer.AppendLine("return false;");
+                    }
+
+                    writer.AppendLine("return Equals(otherUnion);");
+                }
+            }
+
+            void WriteEqualityOperators()
+            {
+                using (writer.AppendLine($"public static bool operator ==({unionType} left, {unionType} right)")
+                           .BeginBlock())
+                {
+                    writer.AppendLine("return left.Equals(right);");
+                }
+
+                using (writer.AppendLine($"public static bool operator !=({unionType} left, {unionType} right)")
+                           .BeginBlock())
+                {
+                    writer.AppendLine("return !left.Equals(right);");
                 }
             }
         }
@@ -223,7 +289,7 @@ internal static class CodeWriterHelpers
             var parameterName = GetParameterName(name);
 
             using (writer.Append($"return new {unionTypeName}")
-                       .BeginDelimitedList(closeToken: ");"))
+                       .BeginDelimitedList(appendStatementTerminator: true))
             {
                 writer.Append(kind);
 
@@ -245,7 +311,7 @@ internal static class CodeWriterHelpers
 
         public CodeWriter WriteKindProperty(UnionTypeContext context)
         {
-            return writer.AppendLine($"public {GetEnumName(context)} {KindProperty} => {KindField};");
+            return writer.AppendLine($"public {GetEnumName(context)} {KindProperty} => {KindField};").AppendLine();
         }
 
         public CodeWriter WritePropertyDeclaration(string unionTypeName, PropertyContext property)
@@ -351,7 +417,7 @@ internal static class CodeWriterHelpers
         {
             writer
                 .AppendLine(EditorBrowsableAttributeText)
-                .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}");
+                .AppendLine($"private readonly struct {StateStructType} : {StateInterfaceType}, global::System.IEquatable<{StateStructType}>");
             using (writer.BeginBlock())
             {
                 writer.WriteStateFields(context).AppendLine();
@@ -381,20 +447,13 @@ internal static class CodeWriterHelpers
         private void WriteStateInterfaceImplementation(UnionTypeContext context)
         {
             (_, _, ImmutableList<PropertyContext> properties, bool hasReferenceTypes) = context;
-            WriteStateStructConstructor().AppendLine();
-
-            foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
-            {
-                var fieldReference = nullability.HasFlag(TypeNullability.ReferenceType)
-                    ? $"({typeName}){StateRefField}" + (!nullability.HasFlag(TypeNullability.Nullable) ? "!" : string.Empty)
-                    : GetStateFieldName(name);
-
-                writer.AppendLine($"{typeName} {GetInterfaceSymbolName(name)} => {fieldReference};");
-            }
+            WriteStateStructConstructor();
+            WriteStateStructPropertyDefinitions();
+            WriteStateStructEquatableImplementation();
 
             return;
 
-            CodeWriter WriteStateStructConstructor()
+            void WriteStateStructConstructor()
             {
                 using (writer
                            .Append($"public {StateStructType}")
@@ -423,8 +482,88 @@ internal static class CodeWriterHelpers
                         writer.AppendLine($"this.{StateRefField} = objRef;");
                     }
                 }
+            }
 
-                return writer;
+            void WriteStateStructPropertyDefinitions()
+            {
+                foreach ((string typeName, TypeNullability nullability, _, string name) in properties)
+                {
+                    var fieldReference = nullability.HasFlag(TypeNullability.ReferenceType)
+                        ? $"({typeName}){StateRefField}" + (!nullability.HasFlag(TypeNullability.Nullable) ? "!" : string.Empty)
+                        : GetStateFieldName(name);
+
+                    writer.AppendLine($"{typeName} {GetInterfaceSymbolName(name)} => {fieldReference};");
+                }
+
+                writer.AppendLine();
+            }
+
+            void WriteStateStructEquatableImplementation()
+            {
+                WriteGetHashCode();
+                WriteTypedEquals();
+                WriteEqualsOverride();
+
+                return;
+
+                void WriteGetHashCode()
+                {
+                    const string hashCode = "hashCode";
+
+                    using (writer.AppendLine("public override int GetHashCode()")
+                               .BeginBlock())
+                    {
+                        writer.AppendLine($"global::System.HashCode {hashCode} = new global::System.HashCode();");
+
+                        foreach (var valueProperty in context.ValueProperties)
+                        {
+                            var fieldName = GetStateFieldName(valueProperty.Name);
+                            writer.AppendLine($"{hashCode}.Add({fieldName});");
+                        }
+
+                        if (context.HasReferenceTypes)
+                        {
+                            writer.AppendLine($"{hashCode}.Add({StateRefField});");
+                        }
+
+                        writer.AppendLine($"return {hashCode}.ToHashCode();");
+                    }
+                }
+
+                void WriteTypedEquals()
+                {
+                    using (writer.AppendLine($"public bool Equals({StateStructType} other)")
+                               .BeginBlock())
+                    {
+                        using (writer.Append("return ").BeginDelimitedList(delimiter: " &&", closeToken: ");"))
+                        {
+                            foreach ((_, _, _, string name) in context.ValueProperties)
+                            {
+                                var fieldName = GetStateFieldName(name);
+                                writer.Append($"{fieldName}.Equals(other.{fieldName})");
+                            }
+
+                            if (hasReferenceTypes)
+                            {
+                                writer.Append($"Equals({StateRefField}, other.{StateRefField})");
+                            }
+                        }
+                    }
+                }
+
+                void WriteEqualsOverride()
+                {
+                    using (writer.AppendLine("public override bool Equals(object? other)").BeginBlock())
+                    {
+                        using (writer.AppendLine($"if (other is not {StateStructType} otherState)")
+                                   .BeginBlock())
+                        {
+                            writer.AppendLine("return false;");
+                        }
+
+                        writer.AppendLine("return Equals(otherState);");
+                    }
+                }
             }
         }
 

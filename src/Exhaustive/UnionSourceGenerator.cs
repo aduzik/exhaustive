@@ -74,7 +74,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
 
     private static void GenerateUnion(SourceProductionContext productionContext, UnionTypeContext record)
     {
-        (string @namespace, string typeName, ImmutableList<PropertyContext> properties, _) = record;
+        (string @namespace, string unionType, ImmutableList<PropertyContext> properties, _) = record;
 
         if (properties.IsEmpty)
         {
@@ -91,26 +91,27 @@ public class UnionSourceGenerator : IIncrementalGenerator
                    .AppendLine($"namespace {@namespace}")
                    .BeginBlock())
         {
-            cw.WriteStateInterface(record).AppendLine();
-            cw.WriteEnum(record).AppendLine();
+            cw.WriteStateInterface(record);
+            cw.WriteEnum(record);
 
             using (cw
                        .AppendLine(GeneratedAttributeText)
-                       .AppendLine($"partial struct {typeName}")
+                       .AppendLine($"partial struct {unionType} : global::System.IEquatable<{unionType}>")
                        .BeginBlock())
             {
-                cw.WriteUnionFields(record).AppendLine();
+                cw.WriteUnionFields(record);
 
-                cw.WriteKindProperty(record).AppendLine();
+                cw.WriteKindProperty(record);
                 foreach (var property in properties)
                 {
-                    cw.WritePropertyDeclaration(typeName, property);
+                    cw.WritePropertyDeclaration(unionType, property);
                 }
 
-                cw.WriteConstructor(record).AppendLine();
-                cw.WriteFactoryMethods(record).AppendLine();
-                cw.WriteMatchMethods(record).AppendLine();
-                cw.WriteConversionOperators(record).AppendLine();
+                cw.WriteConstructor(record);
+                cw.WriteFactoryMethods(record);
+                cw.WriteMatchMethods(record);
+                cw.WriteConversionOperators(record);
+                cw.WriteEquatableImplementation(record);
                 cw.WriteStateStruct(record);
             }
         }

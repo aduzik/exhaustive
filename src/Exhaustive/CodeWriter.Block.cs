@@ -2,7 +2,7 @@ namespace Exhaustive;
 
 internal partial class CodeWriter
 {
-    public IDisposable BeginBlock(string openToken = "{", string closeToken = "}", bool trailingBlankLine = false) =>
+    public IDisposable BeginBlock(string openToken = "{", string closeToken = "}", bool trailingBlankLine = true) =>
         PushContext(new BlockContext(this, openToken, closeToken, trailingBlankLine));
 
     private class BlockContext : CodeWriterContext
