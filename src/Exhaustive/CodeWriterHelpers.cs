@@ -413,6 +413,115 @@ internal static class CodeWriterHelpers
             static string GetFuncParameter(string name) => GetParameterName(name) + "Func";
         }
 
+        public CodeWriter WriteSwitchMethods(UnionTypeContext context)
+        {
+            ImmutableList<PropertyContext> properties = context.Properties;
+
+            WriteSwitchMethod(includeDefaultCase: false);
+            WriteSwitchMethod(includeDefaultCase: true);
+
+            return writer;
+
+            void WriteSwitchMethod(bool includeDefaultCase)
+            {
+                const string defaultActionParamName = "defaultAction";
+
+                using (writer.Append("public void Switch")
+                           .BeginDelimitedList())
+                {
+                    foreach ((string typeName, _, _, string propertyName) in properties)
+                    {
+                        var actionType = $"global::System.Action<{typeName}>";
+                        if (includeDefaultCase)
+                        {
+                            actionType += "?";
+                        }
+
+                        var paramName = GetActionParamName(propertyName);
+
+                        var paramSyntax = $"{actionType} {paramName}";
+                        if (includeDefaultCase)
+                        {
+                            paramSyntax += " = null";
+                        }
+
+                        writer.Append(paramSyntax);
+                    }
+
+                    if (includeDefaultCase)
+                    {
+                        writer.Append($"global::System.Action? {defaultActionParamName} = null");
+                    }
+                }
+
+                using (writer.BeginBlock())
+                {
+                    if (includeDefaultCase)
+                    {
+                        using (writer.AppendLine($"if ({defaultActionParamName} is null)")
+                                   .BeginBlock())
+                        {
+                            writer.AppendLine(
+                                $"throw new global::System.ArgumentNullException(nameof({defaultActionParamName}));");
+                        }
+                    }
+
+                    using (writer.AppendLine($"switch (this.{KindField})")
+                               .BeginBlock())
+                    {
+                        var enumType = GetEnumName(context.TypeName);
+
+                        writer.AppendLine($"case {enumType}.{UndefinedKind}:")
+                            .WriteIndented(indented =>
+                            {
+                                writer.AppendLine("throw new InvalidOperationException();")
+                                    .AppendLine();
+                            });
+
+                        foreach ((string propertyType, _, _, string propertyName) in properties)
+                        {
+                            var propertyKind = $"{enumType}.{propertyName}";
+                            var paramName = GetActionParamName(propertyName);
+
+                            writer.Append($"case {propertyKind}");
+                            if (includeDefaultCase)
+                            {
+                                writer.Append($" when ({paramName} is not null)");
+                            }
+
+                            writer.AppendLine($":")
+                                .WriteIndented(indented =>
+                                {
+                                    var propertyAccessor = $"({propertyType}){GetStateProperty(propertyName)}";
+
+                                    indented.AppendLine($"{paramName}.Invoke({propertyAccessor});")
+                                        .AppendLine("break;")
+                                        .AppendLine();
+                                });
+                        }
+
+                        writer.AppendLine("default:")
+                            .WriteIndented(indented =>
+                            {
+                                if (includeDefaultCase)
+                                {
+                                    writer.AppendLine($"{defaultActionParamName}.Invoke();")
+                                        .AppendLine("break;");
+                                }
+                                else
+                                {
+                                    writer.AppendLine("throw new global::System.InvalidOperationException();");
+                                }
+
+                                writer.AppendLine();
+                            });
+                    }
+                }
+
+                static string GetActionParamName(string propertyName) => GetParameterName(propertyName) + "Action";
+            }
+        }
+
         public CodeWriter WriteStateStruct(UnionTypeContext context)
         {
             writer

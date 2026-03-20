@@ -16,7 +16,6 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
 
         context.RegisterSyntaxNodeAction(AnalyzeSyntax, SyntaxKind.Attribute);
-        //context.RegisterSymbolAction(AnalyzeSymbol, SymbolKind.NamedType);
     }
 
     private static void AnalyzeSyntax(SyntaxNodeAnalysisContext context)

@@ -98,6 +98,57 @@ namespace InMemoryTestAssembly
             };
         }
 
+        public void Switch(
+            global::System.Action<string> stringValueAction,
+            global::System.Action<int> intValueAction)
+        {
+            switch (this.__exhaustive_kind__)
+            {
+                case TestStructKind.Undefined:
+                    throw new InvalidOperationException();
+
+                case TestStructKind.StringValue:
+                    stringValueAction.Invoke((string)((IExhaustiveState)__exhaustive_state__).StringValue);
+                    break;
+
+                case TestStructKind.IntValue:
+                    intValueAction.Invoke((int)((IExhaustiveState)__exhaustive_state__).IntValue);
+                    break;
+
+                default:
+                    throw new global::System.InvalidOperationException();
+            }
+        }
+
+        public void Switch(
+            global::System.Action<string>? stringValueAction = null,
+            global::System.Action<int>? intValueAction = null,
+            global::System.Action? defaultAction = null)
+        {
+            if (defaultAction is null)
+            {
+                throw new global::System.ArgumentNullException(nameof(defaultAction));
+            }
+
+            switch (this.__exhaustive_kind__)
+            {
+                case TestStructKind.Undefined:
+                    throw new InvalidOperationException();
+
+                case TestStructKind.StringValue when (stringValueAction is not null):
+                    stringValueAction.Invoke((string)((IExhaustiveState)__exhaustive_state__).StringValue);
+                    break;
+
+                case TestStructKind.IntValue when (intValueAction is not null):
+                    intValueAction.Invoke((int)((IExhaustiveState)__exhaustive_state__).IntValue);
+                    break;
+
+                default:
+                    defaultAction.Invoke();
+                    break;
+            }
+        }
+
         public static implicit operator TestStruct(string stringValue)
         {
             return new TestStruct(

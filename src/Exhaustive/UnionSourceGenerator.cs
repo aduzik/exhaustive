@@ -110,6 +110,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
                 cw.WriteConstructor(record);
                 cw.WriteFactoryMethods(record);
                 cw.WriteMatchMethods(record);
+                cw.WriteSwitchMethods(record);
                 cw.WriteConversionOperators(record);
                 cw.WriteEquatableImplementation(record);
                 cw.WriteStateStruct(record);
