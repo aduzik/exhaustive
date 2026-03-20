@@ -11,7 +11,7 @@ public readonly partial struct StructWithProperties
     public static string X(StructWithProperties p)
     {
         return p.Match(
-            stringValueFunc: value => value,
-            intValueFunc: value => value.ToString());
+            stringValue: value => value,
+            intValue: value => value.ToString());
     }
 }

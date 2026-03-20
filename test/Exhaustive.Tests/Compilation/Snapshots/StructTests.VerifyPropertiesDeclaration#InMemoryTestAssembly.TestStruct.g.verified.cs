@@ -69,32 +69,35 @@ namespace InMemoryTestAssembly
                 default);
         }
 
-        public T Match<T>
-        (
-            global::System.Func<string, T> stringValueFunc,
-            global::System.Func<int, T> intValueFunc)
+        public T Match<T>(
+            global::System.Func<string, T> stringValue,
+            global::System.Func<int, T> intValue)
         {
             return __exhaustive_kind__ switch
             {
                 TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
-                TestStructKind.StringValue => stringValueFunc(((IExhaustiveState)__exhaustive_state__).StringValue),
-                TestStructKind.IntValue => intValueFunc(((IExhaustiveState)__exhaustive_state__).IntValue),
+                TestStructKind.StringValue => stringValue.Invoke(((IExhaustiveState)__exhaustive_state__).StringValue),
+                TestStructKind.IntValue => intValue.Invoke(((IExhaustiveState)__exhaustive_state__).IntValue),
                 _ => throw new global::System.InvalidOperationException(),
             };
         }
 
-        public T Match<T>
-        (
-            global::System.Func<T> defaultFunc,
-            global::System.Func<string, T>? stringValueFunc = null,
-            global::System.Func<int, T>? intValueFunc = null)
+        public T Match<T>(
+            global::System.Func<string, T>? stringValue = null,
+            global::System.Func<int, T>? intValue = null,
+            global::System.Func<T>? @default = null)
         {
+            if (@default is null)
+            {
+                throw new global::System.ArgumentNullException(nameof(@default));
+            }
+
             return __exhaustive_kind__ switch
             {
                 TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
-                TestStructKind.StringValue when (stringValueFunc is not null) => stringValueFunc(((IExhaustiveState)__exhaustive_state__).StringValue),
-                TestStructKind.IntValue when (intValueFunc is not null) => intValueFunc(((IExhaustiveState)__exhaustive_state__).IntValue),
-                _ => defaultFunc(),
+                TestStructKind.StringValue when (stringValue is not null) => stringValue.Invoke(((IExhaustiveState)__exhaustive_state__).StringValue),
+                TestStructKind.IntValue when (intValue is not null) => intValue.Invoke(((IExhaustiveState)__exhaustive_state__).IntValue),
+                _ => @default.Invoke(),
             };
         }
 
