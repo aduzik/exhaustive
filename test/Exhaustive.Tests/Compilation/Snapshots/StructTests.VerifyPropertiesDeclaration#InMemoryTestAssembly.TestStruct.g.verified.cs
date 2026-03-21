@@ -69,38 +69,6 @@ namespace InMemoryTestAssembly
                 default);
         }
 
-        public T Match<T>(
-            global::System.Func<string, T> stringValue,
-            global::System.Func<int, T> intValue)
-        {
-            return __exhaustive_kind__ switch
-            {
-                TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
-                TestStructKind.StringValue => stringValue.Invoke(((IExhaustiveState)__exhaustive_state__).StringValue),
-                TestStructKind.IntValue => intValue.Invoke(((IExhaustiveState)__exhaustive_state__).IntValue),
-                _ => throw new global::System.InvalidOperationException(),
-            };
-        }
-
-        public T Match<T>(
-            global::System.Func<string, T>? stringValue = null,
-            global::System.Func<int, T>? intValue = null,
-            global::System.Func<T>? @default = null)
-        {
-            if (@default is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(@default));
-            }
-
-            return __exhaustive_kind__ switch
-            {
-                TestStructKind.Undefined => throw new global::System.InvalidOperationException(),
-                TestStructKind.StringValue when (stringValue is not null) => stringValue.Invoke(((IExhaustiveState)__exhaustive_state__).StringValue),
-                TestStructKind.IntValue when (intValue is not null) => intValue.Invoke(((IExhaustiveState)__exhaustive_state__).IntValue),
-                _ => @default.Invoke(),
-            };
-        }
-
         public void Switch(
             global::System.Action<string> stringValueAction,
             global::System.Action<int> intValueAction)
@@ -257,6 +225,103 @@ namespace InMemoryTestAssembly
                 }
 
                 return Equals(otherState);
+            }
+        }
+
+        public delegate void MatchDelegate<T>(ref MatchExpression<T> matchExpression);
+        public delegate void MatchStateDelegate<TState, T>(TState state, ref MatchExpression<T> matchExpression);
+        public T Match<T>(
+            MatchDelegate<T> handler)
+        {
+            MatchExpression<T> matcher = new MatchExpression<T>(this);
+            handler.Invoke(ref matcher);
+
+            return matcher.GetResult();
+        }
+
+        public MatchConfigurator<T> Match<T>()
+        {
+            return new MatchConfigurator<T>(this);
+        }
+
+        public ref struct MatchExpression<T>
+        {
+            private readonly TestStruct _union;
+            private bool _hasMatch;
+            private T? _result;
+
+            public MatchExpression(
+                TestStruct testStruct)
+            {
+                this._union = testStruct;
+                this._hasMatch = false;
+                this._result = default;
+            }
+
+            public void StringValue(
+                global::System.Func<string, T> handler)
+            {
+                if (this._hasMatch || _union.Kind != TestStructKind.StringValue)
+                {
+                    return;
+                }
+
+                this._hasMatch = true;
+                this._result = handler.Invoke(_union.StringValue);
+            }
+
+            public void IntValue(
+                global::System.Func<int, T> handler)
+            {
+                if (this._hasMatch || _union.Kind != TestStructKind.IntValue)
+                {
+                    return;
+                }
+
+                this._hasMatch = true;
+                this._result = handler.Invoke(_union.IntValue);
+            }
+
+            public void Default(
+                global::System.Func<T> handler)
+            {
+                if (_hasMatch)
+                {
+                    return;
+                }
+
+                _hasMatch = true;
+                this._result = handler.Invoke();
+            }
+
+            public T GetResult()
+            {
+                if (!_hasMatch)
+                {
+                    throw new global::System.InvalidOperationException();
+                }
+
+                return _result!;
+            }
+        }
+
+        public readonly ref struct MatchConfigurator<T>
+        {
+            private readonly TestStruct _union;
+            public MatchConfigurator(
+                TestStruct union)
+            {
+                this._union = union;
+            }
+
+            public T WithState<TState>(
+                TState state,
+                MatchStateDelegate<TState, T> handler)
+            {
+                MatchExpression<T> matcher = new MatchExpression<T>(this._union);
+                handler.Invoke(state, ref matcher);
+
+                return matcher.GetResult();
             }
         }
     }

@@ -14,7 +14,7 @@ internal partial class CodeWriter
         public override void BeginContext()
         {
             Writer
-                .AppendLine(openToken)
+                .Append(openToken)
                 .Indent();
         }
 
@@ -23,6 +23,10 @@ internal partial class CodeWriter
             if (!_isEmpty)
             {
                 Writer.AppendLine(delimiter);
+            }
+            else
+            {
+                Writer.AppendLine();
             }
 
             Writer.Append(content);

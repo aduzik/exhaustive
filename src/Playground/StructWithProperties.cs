@@ -7,11 +7,4 @@ public readonly partial struct StructWithProperties
 {
     public partial string StringValue { get; }
     public partial int IntValue { get; }
-
-    public static string X(StructWithProperties p)
-    {
-        return p.Match(
-            stringValue: value => value,
-            intValue: value => value.ToString());
-    }
 }

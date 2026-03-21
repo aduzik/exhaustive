@@ -7,19 +7,22 @@ internal static partial class CodeWriterHelpers
     extension(CodeWriter writer)
     {
         public void WriteMethod<TState>(TState state, string? modifiers, string methodName,
-            WriteParametersDelegate<TState> writeParameters,
+            WriteParametersDelegate<TState>? writeParameters,
             Action<CodeWriter, TState> writeBody)
         {
             if (!string.IsNullOrEmpty(modifiers))
             {
-                writer.Append(modifiers).Append(" ");
+                writer.Append(modifiers + " ");
             }
 
             writer.Append(methodName);
 
             using (writer.BeginDelimitedList())
             {
-                writeParameters.Invoke(new ParameterWriter(writer), state);
+                if (writeParameters is not null)
+                {
+                    writeParameters.Invoke(new ParameterWriter(writer), state);
+                }
             }
 
             using (writer.BeginBlock())
