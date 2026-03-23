@@ -342,98 +342,26 @@ internal static partial class CodeWriterHelpers
             return writer;
         }
 
-        public CodeWriter WriteMatchMethods(UnionTypeContext context)
+        public CodeWriter WriteHelperMethods(UnionTypeContext context)
         {
-            WriteMethod(includeDefaultCase: false);
-            WriteMethod(includeDefaultCase: true);
+            var unionType = context.TypeName;
+            const string kindParam = "kind";
+
+            writer.WriteMethod(
+                (unionType, 0),
+                "public bool",
+                "IsKind",
+                static (writer, state) =>
+                {
+                    var enumType = GetEnumName(state.unionType);
+                    writer.WriteParameter(enumType, kindParam);
+                },
+                static (writer, state) =>
+                {
+                    writer.AppendLine($"return this.{KindField} == {kindParam};");
+                });
 
             return writer;
-
-            void WriteMethod(bool includeDefaultCase)
-            {
-                const string defaultHandlerParam = "@default";
-
-                writer.WriteMethod((includeDefaultCase, context),
-                    "public T",
-                    "Match<T>",
-                    writeParameters: static (paramWriter, tuple) =>
-                    {
-                        ImmutableList<PropertyContext> properties = tuple.context.Properties;
-                        foreach (var property in properties)
-                        {
-                            var parameterType = $"global::System.Func<{GetParameterType(property)}, T>";
-                            if (tuple.includeDefaultCase)
-                            {
-                                parameterType += "?";
-                            }
-
-                            var parameterName = GetParameterName(property.Name);
-
-                            var parameter = $"{parameterType} {parameterName}";
-                            if (tuple.includeDefaultCase)
-                            {
-                                parameter += " = null";
-                            }
-
-                            paramWriter.WriteParameter(
-                                parameterType,
-                                parameterName,
-                                tuple.includeDefaultCase ? "null" : null);
-                        }
-
-                        if (tuple.includeDefaultCase)
-                        {
-                            paramWriter.WriteParameter("global::System.Func<T>?", defaultHandlerParam, "null");
-                        }
-                    },
-                    writeBody: static (writer, tuple) =>
-                    {
-                        (bool includeDefaultCase, UnionTypeContext context) = tuple;
-                        var enumName = GetEnumName(context);
-                        ImmutableList<PropertyContext> properties = context.Properties;
-
-                        if (includeDefaultCase)
-                        {
-                            using (writer.AppendLine($"if ({defaultHandlerParam} is null)")
-                                       .BeginBlock())
-                            {
-                                writer.AppendLine(
-                                    $"throw new global::System.ArgumentNullException(nameof({defaultHandlerParam}));");
-                            }
-                        }
-
-                        using (writer.AppendLine($"return {KindField} switch")
-                                   .BeginBlock(closeToken: "};"))
-                        {
-                            writer.AppendLine(
-                                $"{enumName}.{UndefinedKind} => throw new global::System.InvalidOperationException(),");
-
-                            foreach (var property in properties)
-                            {
-                                var propertyName = property.Name;
-                                var parameterName = GetParameterName(propertyName);
-                                writer.Append($"{enumName}.{propertyName} ");
-                                if (includeDefaultCase)
-                                {
-                                    writer.Append($"when ({parameterName} is not null) ");
-                                }
-
-                                writer.Append("=> ");
-
-                                var propertyAccessor = GetStateProperty(propertyName);
-                                writer.AppendLine($"{parameterName}.Invoke({propertyAccessor}),");
-                            }
-
-                            writer.Append("_ => ");
-                            writer.Append(includeDefaultCase
-                                ? $"{defaultHandlerParam}.Invoke()"
-                                : "throw new global::System.InvalidOperationException()");
-
-                            writer.AppendLine(",");
-                        }
-                    }
-                );
-            }
         }
 
         public CodeWriter WriteSwitchMethods(UnionTypeContext context)

@@ -15,7 +15,7 @@ public class FactoryTests
     [Test]
     public async Task FactoryConstructsUnionWithCorrectKind()
     {
-        var dog = Pet.FromDog(new Dog());
+        var dog = Pet.FromDog(new Dog(80));
 
         await Assert.That(dog.Kind).IsEqualTo(PetKind.Dog);
     }
@@ -23,7 +23,7 @@ public class FactoryTests
     [Test]
     public async Task ImplicitOperatorsCreateUnionWithCorrectKindAndValue()
     {
-        Dog dog = new Dog();
+        Dog dog = new Dog(80);
 
         Pet pet = dog;
 
@@ -34,7 +34,7 @@ public class FactoryTests
     [Test]
     public async Task ImplicitOperatorCastsToKindType()
     {
-        Dog expected = new();
+        Dog expected = new(80);
 
         Pet pet = Pet.FromDog(expected);
 

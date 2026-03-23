@@ -69,6 +69,12 @@ namespace InMemoryTestAssembly
                 default);
         }
 
+        public bool IsKind(
+            TestStructKind kind)
+        {
+            return this.__exhaustive_kind__ == kind;
+        }
+
         public void Switch(
             global::System.Action<string> stringValueAction,
             global::System.Action<int> intValueAction)
@@ -261,25 +267,69 @@ namespace InMemoryTestAssembly
             public void StringValue(
                 global::System.Func<string, T> handler)
             {
-                if (this._hasMatch || _union.Kind != TestStructKind.StringValue)
+                if (this._hasMatch ||
+                    !this._union.IsKind(TestStructKind.StringValue))
+                {
+                    return;
+                }
+
+                string value = _union.StringValue;
+                this._hasMatch = true;
+                this._result = handler.Invoke(value);
+            }
+
+            public void StringValueWhen(
+                global::System.Func<string, bool> predicate,
+                global::System.Func<string, T> handler)
+            {
+                if (this._hasMatch ||
+                    !this._union.IsKind(TestStructKind.StringValue))
+                {
+                    return;
+                }
+
+                string value = _union.StringValue;
+                if (!predicate.Invoke(value))
                 {
                     return;
                 }
 
                 this._hasMatch = true;
-                this._result = handler.Invoke(_union.StringValue);
+                this._result = handler.Invoke(value);
             }
 
             public void IntValue(
                 global::System.Func<int, T> handler)
             {
-                if (this._hasMatch || _union.Kind != TestStructKind.IntValue)
+                if (this._hasMatch ||
+                    !this._union.IsKind(TestStructKind.IntValue))
+                {
+                    return;
+                }
+
+                int value = _union.IntValue;
+                this._hasMatch = true;
+                this._result = handler.Invoke(value);
+            }
+
+            public void IntValueWhen(
+                global::System.Func<int, bool> predicate,
+                global::System.Func<int, T> handler)
+            {
+                if (this._hasMatch ||
+                    !this._union.IsKind(TestStructKind.IntValue))
+                {
+                    return;
+                }
+
+                int value = _union.IntValue;
+                if (!predicate.Invoke(value))
                 {
                     return;
                 }
 
                 this._hasMatch = true;
-                this._result = handler.Invoke(_union.IntValue);
+                this._result = handler.Invoke(value);
             }
 
             public void Default(

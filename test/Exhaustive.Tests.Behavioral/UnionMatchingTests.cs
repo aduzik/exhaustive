@@ -5,9 +5,9 @@ namespace Exhaustive.Tests.Behavioral;
 public class UnionMatchingTests
 {
     [Test]
-    public async Task CaseCallbackCalledForMatchingCase()
+    public async Task MatchCallsCaseCallbackForMatchingCase()
     {
-        Pet pet = Pet.FromDog(new Dog());
+        Pet pet = Pet.FromDog(new Dog(80));
 
         var result = pet.Match<string>(
             static (ref x) =>
@@ -20,7 +20,37 @@ public class UnionMatchingTests
     }
 
     [Test]
-    public async Task DefaultCallbackCalledForNonMatchingCase()
+    public async Task MatchCallsConditionalCallbackForMatchingCase()
+    {
+        Pet pet = Pet.FromDog(new Dog(80));
+
+        var result = pet.Match<string>((ref x) =>
+        {
+            x.DogWhen(d => d.Weight >= 50, d => "Big Dog");
+            x.Dog(d => "Small Dog");
+            x.Default(() => "Not a dog");
+        });
+
+        await Assert.That(result).IsEqualTo("Big Dog");
+    }
+
+    [Test]
+    public async Task MatchCallsConditionalsInOrder()
+    {
+        Pet pet = Pet.FromDog(new Dog(80));
+
+        var result = pet.Match<string>((ref x) =>
+        {
+            x.Dog(d => "Any Dog");
+            x.DogWhen(d => d.Weight >= 50, d => "Big Dog");
+            x.Default(() => "Not a dog");
+        });
+
+        await Assert.That(result).IsEqualTo("Any Dog");
+    }
+
+    [Test]
+    public async Task MatchCallsDefaultCallbackForNonMatchingCase()
     {
         Pet pet = Pet.FromCat(new Cat());
 
@@ -35,7 +65,7 @@ public class UnionMatchingTests
     }
 
     [Test]
-    public async Task ExceptionThrownWhenCaseIsUnhandled()
+    public async Task MatchThrowsExceptionWhenCaseIsUnhandled()
     {
         Pet pet = Pet.FromCat(new Cat());
 
@@ -52,9 +82,9 @@ public class UnionMatchingTests
     }
 
     [Test]
-    public async Task CaseCallbackWithStateCalledForMatchingCase()
+    public async Task MatchCallsCaseCallbackWithStateForMatchingCase()
     {
-        Pet pet = Pet.FromDog(new Dog());
+        Pet pet = Pet.FromDog(new Dog(80));
 
         var result = pet.Match<string>().WithState("prefix: ",
             static (state, ref x) =>
@@ -67,7 +97,7 @@ public class UnionMatchingTests
     }
 
     [Test]
-    public async Task DefaultCallbackWithStateCalledForNonMatchingCase()
+    public async Task MatchCallsDefaultCallbackWithStateForNonMatchingCase()
     {
         Pet pet = Pet.FromCat(new Cat());
 

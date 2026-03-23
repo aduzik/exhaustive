@@ -8,6 +8,10 @@ internal static partial class CodeWriterHelpers
     {
         public void WriteMatcher(UnionTypeContext context)
         {
+            const string unionField = "_union";
+            const string hasMatchField = "_hasMatch";
+            const string resultField = "_result";
+
             var unionTypeName = context.TypeName;
             ImmutableList<PropertyContext> properties = context.Properties;
 
@@ -21,8 +25,10 @@ internal static partial class CodeWriterHelpers
             const string configuratorType = "MatchConfigurator";
             const string configuratorGenericType = configuratorType + $"<{resultGeneric}>";
 
-            writer.AppendLine($"public delegate void {statelessDelegateType}(ref {matcherGenericType} matchExpression);");
-            writer.AppendLine($"public delegate void {statefulDelegateType}({stateGeneric} state, ref {matcherGenericType} matchExpression);");
+            writer.AppendLine(
+                $"public delegate void {statelessDelegateType}(ref {matcherGenericType} matchExpression);");
+            writer.AppendLine(
+                $"public delegate void {statefulDelegateType}({stateGeneric} state, ref {matcherGenericType} matchExpression);");
 
             const string stateParam = "state";
             const string callbackParam = "handler";
@@ -56,58 +62,17 @@ internal static partial class CodeWriterHelpers
             using (writer.AppendLine($"public ref struct {matcherGenericType}")
                        .BeginBlock())
             {
-                const string unionField = "_union";
-                const string hasMatchField = "_hasMatch";
-                const string resultField = "_result";
-
                 writer.AppendLine($"private readonly {unionTypeName} {unionField};");
                 writer.AppendLine($"private bool {hasMatchField};");
                 writer.AppendLine($"private {resultGeneric}? {resultField};");
 
                 writer.AppendLine();
 
-                writer.WriteMethod((unionTypeName, 0), "public", matcherType,
-                    writeParameters: static (writer, state) =>
-                    {
-                        var parameterName = GetParameterName(state.unionTypeName);
-                        writer.WriteParameter(state.unionTypeName, parameterName);
-                    },
-                    writeBody: static (writer, state) =>
-                    {
-                        var parameterName = GetParameterName(state.unionTypeName);
-                        writer.AppendLine($"this.{unionField} = {parameterName};");
-                        writer.AppendLine($"this.{hasMatchField} = false;");
-                        writer.AppendLine($"this.{resultField} = default;");
-                    });
+                WriteConstructor(writer, unionTypeName);
 
-                foreach ((string kindType, _, _, string kind) in properties)
+                foreach (var property in properties)
                 {
-                    var parameterName = GetParameterName(kind);
-                    const string handlerParam = "handler";
-
-                    writer.WriteMethod(
-                        (kind, parameterName, kindType, unionTypeName),
-                        $"public void", kind,
-                        writeParameters: static (writer, state) =>
-                        {
-                            var callbackType = $"global::System.Func<{state.kindType}, {resultGeneric}>";
-                            writer.WriteParameter(callbackType, handlerParam);
-                        },
-                        writeBody: static (writer, state) =>
-                        {
-                            var enumCase = $"{GetEnumName(state.unionTypeName)}.{state.kind}";
-                            using (writer.AppendLine(
-                                           $"if (this.{hasMatchField} || {unionField}.{KindProperty} != {enumCase})")
-                                       .BeginBlock())
-                            {
-                                writer.AppendLine("return;");
-                            }
-
-                            var accessor = $"{unionField}.{state.kind}";
-
-                            writer.AppendLine($"this.{hasMatchField} = true;");
-                            writer.AppendLine($"this.{resultField} = {handlerParam}.Invoke({accessor});");
-                        });
+                    WriteMatchMethods(writer, unionTypeName, property);
                 }
 
                 writer.WriteMethod<object?>(
@@ -151,7 +116,6 @@ internal static partial class CodeWriterHelpers
             using (writer.AppendLine($"public readonly ref struct {configuratorGenericType}")
                        .BeginBlock())
             {
-                const string unionField = "_union";
                 const string unionParam = "union";
 
                 writer.AppendLine($"private readonly {unionTypeName} {unionField};");
@@ -186,6 +150,92 @@ internal static partial class CodeWriterHelpers
 
                         writer.AppendLine($"return {matcher}.GetResult();");
                     });
+            }
+
+            return;
+
+            static void WriteConstructor(CodeWriter writer, string unionTypeName)
+            {
+                writer.WriteMethod((unionTypeName, 0), "public", matcherType,
+                    writeParameters: static (writer, state) =>
+                    {
+                        var parameterName = GetParameterName(state.unionTypeName);
+                        writer.WriteParameter(state.unionTypeName, parameterName);
+                    },
+                    writeBody: static (writer, state) =>
+                    {
+                        var parameterName = GetParameterName(state.unionTypeName);
+                        writer.AppendLine($"this.{unionField} = {parameterName};");
+                        writer.AppendLine($"this.{hasMatchField} = false;");
+                        writer.AppendLine($"this.{resultField} = default;");
+                    });
+            }
+
+            static void WriteMatchMethods(CodeWriter writer, string unionTypeName, PropertyContext property)
+            {
+                const string unionField = "_union";
+                const string hasMatchField = "_hasMatch";
+                const string resultField = "_result";
+
+                (string kindType, _, _, string kind) = property;
+                var matchMethod = kind;
+                var conditionalMatchMethod = matchMethod + "When";
+                var parameterName = GetParameterName(kind);
+                const string predicateParam = "predicate";
+                const string handlerParam = "handler";
+
+                WriteMatchMethod(matchMethod, isConditional: false);
+                WriteMatchMethod(conditionalMatchMethod, isConditional: true);
+
+                return;
+
+                void WriteMatchMethod(string methodName, bool isConditional)
+                {
+                    writer.WriteMethod(
+    (kind, parameterName, kindType, unionTypeName, isConditional),
+    $"public void", methodName,
+    writeParameters: static (writer, state) =>
+    {
+        if (state.isConditional)
+        {
+            var predicateType = $"global::System.Func<{state.kindType}, bool>";
+            writer.WriteParameter(predicateType, predicateParam);
+        }
+
+        var callbackType = $"global::System.Func<{state.kindType}, {resultGeneric}>";
+        writer.WriteParameter(callbackType, handlerParam);
+    },
+    writeBody: static (writer, state) =>
+    {
+        var accessor = $"{unionField}.{state.kind}";
+        const string valueVar = "value";
+
+        var enumCase = $"{GetEnumName(state.unionTypeName)}.{state.kind}";
+        using (writer.AppendLine($"if (this.{hasMatchField} ||")
+                   .WriteIndented(indented =>
+                   {
+                       indented.AppendLine($"!this.{unionField}.IsKind({enumCase}))");
+                   })
+                   .BeginBlock())
+        {
+            writer.AppendLine("return;");
+        }
+
+        writer.AppendLine($"{state.kindType} {valueVar} = {accessor};");
+
+        if (state.isConditional)
+        {
+            using (writer.AppendLine($"if (!{predicateParam}.Invoke({valueVar}))")
+                       .BeginBlock())
+            {
+                writer.AppendLine("return;");
+            }
+        }
+
+        writer.AppendLine($"this.{hasMatchField} = true;");
+        writer.AppendLine($"this.{resultField} = {handlerParam}.Invoke({valueVar});");
+    });
+                }
             }
         }
     }

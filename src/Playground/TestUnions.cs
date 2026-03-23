@@ -2,7 +2,7 @@ using Exhaustive;
 
 namespace Playground;
 
-public record Dog
+public record Dog(int Weight)
 {
     public string Bark() => "Woof!";
 }
