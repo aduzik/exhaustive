@@ -75,42 +75,8 @@ internal static partial class CodeWriterHelpers
                     WriteMatchMethods(writer, unionTypeName, property);
                 }
 
-                writer.WriteMethod<object?>(
-                    null,
-                    $"public void",
-                    "Default",
-                    writeParameters: (writer, _) =>
-                    {
-                        const string callbackType = $"global::System.Func<{resultGeneric}>";
-                        writer.WriteParameter(callbackType, callbackParam);
-                    },
-                    writeBody: (writer, _) =>
-                    {
-                        using (writer.AppendLine($"if ({hasMatchField})")
-                                   .BeginBlock())
-                        {
-                            writer.AppendLine("return;");
-                        }
-
-                        writer.AppendLine($"{hasMatchField} = true;");
-                        writer.AppendLine($"this.{resultField} = {callbackParam}.Invoke();");
-                    });
-
-                writer.WriteMethod<object?>(
-                    null,
-                    "public T",
-                    "GetResult",
-                    writeParameters: null,
-                    writeBody: (writer, _) =>
-                    {
-                        using (writer.AppendLine($"if (!{hasMatchField})")
-                                   .BeginBlock())
-                        {
-                            writer.AppendLine("throw new global::System.InvalidOperationException();");
-                        }
-
-                        writer.AppendLine($"return {resultField}!;");
-                    });
+                WriteDefaultMethod(writer);
+                WriteGetResultMethod(writer);
             }
 
             using (writer.AppendLine($"public readonly ref struct {configuratorGenericType}")
@@ -192,50 +158,93 @@ internal static partial class CodeWriterHelpers
                 void WriteMatchMethod(string methodName, bool isConditional)
                 {
                     writer.WriteMethod(
-    (kind, parameterName, kindType, unionTypeName, isConditional),
-    $"public void", methodName,
-    writeParameters: static (writer, state) =>
-    {
-        if (state.isConditional)
-        {
-            var predicateType = $"global::System.Func<{state.kindType}, bool>";
-            writer.WriteParameter(predicateType, predicateParam);
-        }
+                        (kind, parameterName, kindType, unionTypeName, isConditional),
+                        $"public void", methodName,
+                        writeParameters: static (writer, state) =>
+                        {
+                            if (state.isConditional)
+                            {
+                                var predicateType = $"global::System.Func<{state.kindType}, bool>";
+                                writer.WriteParameter(predicateType, predicateParam);
+                            }
 
-        var callbackType = $"global::System.Func<{state.kindType}, {resultGeneric}>";
-        writer.WriteParameter(callbackType, handlerParam);
-    },
-    writeBody: static (writer, state) =>
-    {
-        var accessor = $"{unionField}.{state.kind}";
-        const string valueVar = "value";
+                            var callbackType = $"global::System.Func<{state.kindType}, {resultGeneric}>";
+                            writer.WriteParameter(callbackType, handlerParam);
+                        },
+                        writeBody: static (writer, state) =>
+                        {
+                            var accessor = $"{unionField}.{state.kind}";
+                            const string valueVar = "value";
 
-        var enumCase = $"{GetEnumName(state.unionTypeName)}.{state.kind}";
-        using (writer.AppendLine($"if (this.{hasMatchField} ||")
-                   .WriteIndented(indented =>
-                   {
-                       indented.AppendLine($"!this.{unionField}.IsKind({enumCase}))");
-                   })
-                   .BeginBlock())
-        {
-            writer.AppendLine("return;");
-        }
+                            var enumCase = $"{GetEnumName(state.unionTypeName)}.{state.kind}";
+                            using (writer.AppendLine($"if (this.{hasMatchField} ||")
+                                       .WriteIndented(indented =>
+                                       {
+                                           indented.AppendLine($"!this.{unionField}.IsKind({enumCase}))");
+                                       })
+                                       .BeginBlock())
+                            {
+                                writer.AppendLine("return;");
+                            }
 
-        writer.AppendLine($"{state.kindType} {valueVar} = {accessor};");
+                            writer.AppendLine($"{state.kindType} {valueVar} = {accessor};");
 
-        if (state.isConditional)
-        {
-            using (writer.AppendLine($"if (!{predicateParam}.Invoke({valueVar}))")
-                       .BeginBlock())
-            {
-                writer.AppendLine("return;");
-            }
-        }
+                            if (state.isConditional)
+                            {
+                                using (writer.AppendLine($"if (!{predicateParam}.Invoke({valueVar}))")
+                                           .BeginBlock())
+                                {
+                                    writer.AppendLine("return;");
+                                }
+                            }
 
-        writer.AppendLine($"this.{hasMatchField} = true;");
-        writer.AppendLine($"this.{resultField} = {handlerParam}.Invoke({valueVar});");
-    });
+                            writer.AppendLine($"this.{hasMatchField} = true;");
+                            writer.AppendLine($"this.{resultField} = {handlerParam}.Invoke({valueVar});");
+                        });
                 }
+            }
+
+            static void WriteDefaultMethod(CodeWriter writer)
+            {
+                writer.WriteMethod<object?>(
+                    null,
+                    $"public void",
+                    "Default",
+                    writeParameters: (writer, _) =>
+                    {
+                        const string callbackType = $"global::System.Func<{resultGeneric}>";
+                        writer.WriteParameter(callbackType, callbackParam);
+                    },
+                    writeBody: (writer, _) =>
+                    {
+                        using (writer.AppendLine($"if ({hasMatchField})")
+                                   .BeginBlock())
+                        {
+                            writer.AppendLine("return;");
+                        }
+
+                        writer.AppendLine($"{hasMatchField} = true;");
+                        writer.AppendLine($"this.{resultField} = {callbackParam}.Invoke();");
+                    });
+            }
+
+            static void WriteGetResultMethod(CodeWriter writer)
+            {
+                writer.WriteMethod<object?>(
+                    null,
+                    "public T",
+                    "GetResult",
+                    writeParameters: null,
+                    writeBody: (writer, _) =>
+                    {
+                        using (writer.AppendLine($"if (!{hasMatchField})")
+                                   .BeginBlock())
+                        {
+                            writer.AppendLine("throw new global::System.InvalidOperationException();");
+                        }
+
+                        writer.AppendLine($"return {resultField}!;");
+                    });
             }
         }
     }

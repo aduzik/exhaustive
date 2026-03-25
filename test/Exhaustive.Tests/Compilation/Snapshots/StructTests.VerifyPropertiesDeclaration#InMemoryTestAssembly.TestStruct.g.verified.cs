@@ -75,57 +75,6 @@ namespace InMemoryTestAssembly
             return this.__exhaustive_kind__ == kind;
         }
 
-        public void Switch(
-            global::System.Action<string> stringValueAction,
-            global::System.Action<int> intValueAction)
-        {
-            switch (this.__exhaustive_kind__)
-            {
-                case TestStructKind.Undefined:
-                    throw new InvalidOperationException();
-
-                case TestStructKind.StringValue:
-                    stringValueAction.Invoke((string)((IExhaustiveState)__exhaustive_state__).StringValue);
-                    break;
-
-                case TestStructKind.IntValue:
-                    intValueAction.Invoke((int)((IExhaustiveState)__exhaustive_state__).IntValue);
-                    break;
-
-                default:
-                    throw new global::System.InvalidOperationException();
-            }
-        }
-
-        public void Switch(
-            global::System.Action<string>? stringValueAction = null,
-            global::System.Action<int>? intValueAction = null,
-            global::System.Action? defaultAction = null)
-        {
-            if (defaultAction is null)
-            {
-                throw new global::System.ArgumentNullException(nameof(defaultAction));
-            }
-
-            switch (this.__exhaustive_kind__)
-            {
-                case TestStructKind.Undefined:
-                    throw new InvalidOperationException();
-
-                case TestStructKind.StringValue when (stringValueAction is not null):
-                    stringValueAction.Invoke((string)((IExhaustiveState)__exhaustive_state__).StringValue);
-                    break;
-
-                case TestStructKind.IntValue when (intValueAction is not null):
-                    intValueAction.Invoke((int)((IExhaustiveState)__exhaustive_state__).IntValue);
-                    break;
-
-                default:
-                    defaultAction.Invoke();
-                    break;
-            }
-        }
-
         public static implicit operator TestStruct(string stringValue)
         {
             return new TestStruct(
@@ -231,6 +180,126 @@ namespace InMemoryTestAssembly
                 }
 
                 return Equals(otherState);
+            }
+        }
+
+        public delegate void SwitchDelegate(ref SwitchExpression switchExpression);
+        public delegate void SwitchDelegate<TState>(TState state, ref SwitchExpression switchExpression);
+        public void Switch(
+            SwitchDelegate handler)
+        {
+            SwitchExpression switcher = new SwitchExpression();
+            handler.Invoke(ref switcher);
+        }
+
+        public SwitchConfigurator Switch()
+        {
+            SwitchConfigurator configurator = new SwitchConfigurator(this);
+            return configurator;
+        }
+
+        public ref struct SwitchExpression
+        {
+            private readonly TestStruct _union;
+            private bool _hasResult;
+            public SwitchExpression(
+                TestStruct union)
+            {
+                this._union = union;
+                this._hasResult = false;
+            }
+
+            public void StringValue(
+                global::System.Action<TestStruct> handler)
+            {
+                if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
+                {
+                    return;
+                }
+
+                string value = this._union.StringValue;
+                this._hasResult = true;
+                handler.Invoke(value);
+            }
+
+            public void StringValueWhen(
+                global::System.Func<TestStruct, bool> when,
+                global::System.Action<TestStruct> handler)
+            {
+                if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
+                {
+                    return;
+                }
+
+                string value = this._union.StringValue;
+                if (!when.Invoke(value))
+                {
+                    return;
+                }
+
+                this._hasResult = true;
+                handler.Invoke(value);
+            }
+
+            public void IntValue(
+                global::System.Action<TestStruct> handler)
+            {
+                if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
+                {
+                    return;
+                }
+
+                int value = this._union.IntValue;
+                this._hasResult = true;
+                handler.Invoke(value);
+            }
+
+            public void IntValueWhen(
+                global::System.Func<TestStruct, bool> when,
+                global::System.Action<TestStruct> handler)
+            {
+                if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
+                {
+                    return;
+                }
+
+                int value = this._union.IntValue;
+                if (!when.Invoke(value))
+                {
+                    return;
+                }
+
+                this._hasResult = true;
+                handler.Invoke(value);
+            }
+
+            public void Default(
+                global::System.Action handler)
+            {
+                if (this._hasResult)
+                {
+                    return;
+                }
+
+                handler.Invoke();
+            }
+        }
+
+        public ref struct SwitchConfigurator
+        {
+            public SwitchConfigurator(
+                TestStruct union)
+            {
+                this._union = union;
+            }
+
+            private readonly TestStruct _union;
+            public void WithState<TState>(
+                TState state,
+                SwitchDelegate<TState> handler)
+            {
+                SwitchExpression switcher = new SwitchExpression(this._union);
+                handler.Invoke(state, ref switcher);
             }
         }
 
