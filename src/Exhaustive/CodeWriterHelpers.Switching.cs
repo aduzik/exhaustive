@@ -86,8 +86,8 @@ internal static partial class CodeWriterHelpers
                             methodName,
                             writeParameters: static (writer, state) =>
                             {
-                                var handlerDelegate = $"global::System.Action<{state.unionType}>";
-                                var predicateDelegate = $"global::System.Func<{state.unionType}, bool>";
+                                var handlerDelegate = $"global::System.Action<{state.kindType}>";
+                                var predicateDelegate = $"global::System.Func<{state.kindType}, bool>";
 
                                 if (state.isConditional)
                                 {

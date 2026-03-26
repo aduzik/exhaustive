@@ -188,7 +188,7 @@ namespace InMemoryTestAssembly
         public void Switch(
             SwitchDelegate handler)
         {
-            SwitchExpression switcher = new SwitchExpression();
+            SwitchExpression switcher = new SwitchExpression(this);
             handler.Invoke(ref switcher);
         }
 
@@ -210,7 +210,7 @@ namespace InMemoryTestAssembly
             }
 
             public void StringValue(
-                global::System.Action<TestStruct> handler)
+                global::System.Action<string> handler)
             {
                 if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
                 {
@@ -223,8 +223,8 @@ namespace InMemoryTestAssembly
             }
 
             public void StringValueWhen(
-                global::System.Func<TestStruct, bool> when,
-                global::System.Action<TestStruct> handler)
+                global::System.Func<string, bool> when,
+                global::System.Action<string> handler)
             {
                 if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
                 {
@@ -242,7 +242,7 @@ namespace InMemoryTestAssembly
             }
 
             public void IntValue(
-                global::System.Action<TestStruct> handler)
+                global::System.Action<int> handler)
             {
                 if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
                 {
@@ -255,8 +255,8 @@ namespace InMemoryTestAssembly
             }
 
             public void IntValueWhen(
-                global::System.Func<TestStruct, bool> when,
-                global::System.Action<TestStruct> handler)
+                global::System.Func<int, bool> when,
+                global::System.Action<int> handler)
             {
                 if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
                 {
