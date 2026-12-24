@@ -1,0 +1,29 @@
+name: PR title
+
+# Pull requests are squash merged, so the title becomes the commit message on main.
+on:
+  pull_request:
+    types: [opened, edited, reopened, synchronize]
+
+permissions: {}
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  conventional-title:
+    name: Conventional title
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check title
+        env:
+          # Passed as a variable, because a title inserted into the script could run commands.
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          types='build|chore|ci|docs|feat|fix|perf|refactor|revert|style|test'
+          if [[ ! "$TITLE" =~ ^($types)(\([a-z0-9._/-]+\))?!?:\ [^\ ] ]]; then
+            echo "::error::The title must be a conventional commit, such as 'feat: add a thing' or 'fix(analyzer)!: change a thing'. Types: ${types//|/, }"
+            exit 1
+          fi
