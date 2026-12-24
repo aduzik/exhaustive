@@ -17,7 +17,11 @@ internal static partial class CodeWriterHelpers
             ? context.Namespace.Replace("@", string.Empty) + "."
             : string.Empty;
 
-        return $"{prefix}{context.TypeName}.g.cs";
+        // Match metadata names, e.g. "Result`1", so types differing only in arity get separate files.
+        ImmutableList<GenericContext> generics = context.Generics;
+        var arity = generics.IsEmpty ? string.Empty : $"`{generics.Count}";
+
+        return $"{prefix}{context.TypeName}{arity}.g.cs";
     }
 
     private static string GetStateFieldName(string name) =>

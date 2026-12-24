@@ -170,4 +170,39 @@ public class GeneratorTests
 
         await Assert.That(problems).IsEmpty();
     }
+
+    [Test]
+    public async Task UnionsWithSameNameAndDifferentArityGenerateSeparateFiles()
+    {
+        const string source =
+            """
+            #nullable enable
+            using Exhaustive;
+
+            namespace Playground;
+
+            [Union]
+            public readonly partial struct Result
+            {
+                public partial int Code { get; }
+            }
+
+            [Union]
+            public readonly partial struct Result<TValue>
+            {
+                public partial TValue Value { get; }
+            }
+            """;
+
+        CompilationHelpers.GenerateCompilation(
+            sources: [("Result.cs", source)],
+            out var compilation,
+            out var diagnostics);
+
+        await Assert.That(diagnostics).IsEmpty();
+
+        var fileNames = compilation.SyntaxTrees.Select(t => Path.GetFileName(t.FilePath)).ToList();
+        await Assert.That(fileNames).Contains("Playground.Result.g.cs");
+        await Assert.That(fileNames).Contains("Playground.Result`1.g.cs");
+    }
 }
