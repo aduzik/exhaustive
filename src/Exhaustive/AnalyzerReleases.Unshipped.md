@@ -6,3 +6,4 @@
 Rule ID | Category | Severity | Notes
 --------|----------|----------|-------
 EX0001 | Usage | Error | Diagnostics
+EX0002 | Usage | Error | Diagnostics

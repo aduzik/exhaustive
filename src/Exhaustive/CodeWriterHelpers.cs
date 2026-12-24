@@ -84,7 +84,8 @@ internal static partial class CodeWriterHelpers
 
         public CodeWriter WriteConstructor(UnionTypeContext context)
         {
-            (_, string unionTypeName, _, _, bool hasReferenceTypes) = context;
+            var unionTypeName = context.TypeName;
+            var hasReferenceTypes = context.HasReferenceTypes;
             const string refParameterName = "objRef";
 
             using (writer
@@ -278,7 +279,7 @@ internal static partial class CodeWriterHelpers
 
         private void WriteReturnNewUnionStatement(UnionTypeContext context, PropertyContext property)
         {
-            (_, string unionTypeName, _, _, bool hasReferenceTypes) = context;
+            var hasReferenceTypes = context.HasReferenceTypes;
             (_, TypeNullability propertyFlags, _, string name) = property;
 
             var valueProperties = context.ValueProperties;
@@ -499,7 +500,7 @@ internal static partial class CodeWriterHelpers
 
         private CodeWriter WriteStateFields(UnionTypeContext context)
         {
-            (_, _, _, _, bool hasReferenceTypes) = context;
+            var hasReferenceTypes = context.HasReferenceTypes;
 
             foreach (var property in context.ValueProperties)
             {

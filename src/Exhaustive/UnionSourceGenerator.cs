@@ -38,13 +38,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
                 var propertySymbols = symbol.GetMembers()
                     .Where(m => m.Kind == SymbolKind.Property)
                     .Cast<IPropertySymbol>()
-                    .Where(prop =>
-                        prop.IsPartialDefinition &&
-                        prop is
-                        {
-                            IsReadOnly: true,
-                            DeclaredAccessibility: Accessibility.Public or Accessibility.Internal
-                        })
+                    .Where(prop => prop.IsUnionCase)
                     .Select(prop =>
                     {
                         var isReferenceType = prop.Type.IsReferenceType;
@@ -76,7 +70,12 @@ public class UnionSourceGenerator : IIncrementalGenerator
                     symbol.Name,
                     typeParameters,
                     propertySymbols,
-                    hasReferenceTypes);
+                    hasReferenceTypes,
+                    // The analyzer reports clashes, but a build only shows its error if the generated code
+                    // has no duplicate types, so use a fallback name to keep the code valid.
+                    symbol.KindEnumClashReason is null
+                        ? symbol.KindEnumName
+                        : $"{symbol.KindEnumName}_{symbol.Arity}");
             });
 
         context.RegisterSourceOutput(

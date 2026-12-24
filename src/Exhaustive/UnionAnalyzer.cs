@@ -16,6 +16,30 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
 
         context.RegisterSyntaxNodeAction(AnalyzeSyntax, SyntaxKind.Attribute);
+        context.RegisterSymbolAction(AnalyzeKindEnumName, SymbolKind.NamedType);
+    }
+
+    private static void AnalyzeKindEnumName(SymbolAnalysisContext context)
+    {
+        var union = (INamedTypeSymbol)context.Symbol;
+        if (union.ContainingType is not null || !union.IsGeneratedUnion)
+        {
+            return;
+        }
+
+        var reason = union.KindEnumClashReason;
+        if (reason is null)
+        {
+            return;
+        }
+
+        var attributeSyntax = union.UnionAttribute!.ApplicationSyntaxReference!.GetSyntax(context.CancellationToken);
+        context.ReportDiagnostic(Diagnostic.Create(
+            Diagnostics.KindEnumNameClash,
+            attributeSyntax.GetLocation(),
+            union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
+            union.KindEnumName,
+            reason));
     }
 
     private static void AnalyzeSyntax(SyntaxNodeAnalysisContext context)

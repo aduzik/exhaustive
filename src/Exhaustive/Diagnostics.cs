@@ -14,6 +14,7 @@ public static class Diagnostics
         SupportedDiagnostics =
         [
             UnionStructMustBePartial,
+            KindEnumNameClash,
         ];
     }
 
@@ -26,11 +27,20 @@ public static class Diagnostics
             Usage,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor KindEnumNameClash =
+        new(KindEnumNameClashId,
+            "A union's generated enum must have a unique name",
+            "The union '{0}' can't generate the enum '{1}' because {2}",
+            Usage,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }
 
 public static class DiagnosticIds
 {
     public const string UnionStructMustBePartialId = "EX0001";
+    public const string KindEnumNameClashId = "EX0002";
 }
 
 public static class DiagnosticCategories

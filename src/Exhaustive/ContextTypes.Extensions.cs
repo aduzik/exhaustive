@@ -8,7 +8,6 @@ internal static class ContextTypeExtensions
     {
         public string UnionType => context.GetTypeName(context.TypeName);
         public string StateInterfaceType => context.GetTypeName(Constants.StateInterfaceType);
-        public string EnumType => context.TypeName + "Kind";
         public string StateAccessor => $"(({context.StateInterfaceType}){StateField})";
         public string GetStateProperty(PropertyContext property) => context.StateAccessor + "." + property.Name;
 
