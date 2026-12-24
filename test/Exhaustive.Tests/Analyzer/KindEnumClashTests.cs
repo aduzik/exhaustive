@@ -134,21 +134,13 @@ public class KindEnumClashTests
                "\n[Union(KindName = \"ResultKind\")] public partial struct A { public partial int Code { get; } }" +
                "\n[Union(KindName = \"ResultKind\")] public partial struct B { public partial int Code { get; } }")]
     [Arguments("[Union(KindName = \"my kind\")] public partial struct Result { public partial int Code { get; } }")]
-    public async Task GeneratedCodeCompilesWhenNamesClash(string types, CancellationToken cancellationToken)
+    public async Task GeneratedCodeCompilesWhenNamesClash(string types)
     {
         // Compiler errors such as CS0101 would stop a build before it shows the analyzer's error.
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Unions.cs", $"using Exhaustive;\nnamespace Playground\n{{\n{types}\n}}")],
-            out var compilation,
-            out var generatorDiagnostics);
-
-        var errors = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics(cancellationToken))
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(errors).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(CreateSource(types))).IsEmpty();
     }
+
+    private static string CreateSource(string types) => $"using Exhaustive;\nnamespace Playground\n{{\n{types}\n}}";
 
     /// <summary>
     /// Runs the analyzer on the generator's output, as in a real build, so that generated enums are present.
@@ -156,7 +148,7 @@ public class KindEnumClashTests
     private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string types, CancellationToken cancellationToken)
     {
         CompilationHelpers.GenerateCompilation(
-            sources: [("Unions.cs", $"using Exhaustive;\nnamespace Playground\n{{\n{types}\n}}")],
+            sources: [("Unions.cs", CreateSource(types))],
             out var compilation,
             out _);
 

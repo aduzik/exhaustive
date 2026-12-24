@@ -7,7 +7,6 @@ internal record UnionTypeContext(
     string TypeName,
     ListWrapper<GenericContext> Generics,
     ListWrapper<PropertyContext> Properties,
-    bool HasReferenceTypes,
     string EnumName);
 
 [Flags]

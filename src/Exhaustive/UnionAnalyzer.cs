@@ -67,11 +67,10 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         }
 
         var attributeSymbol = context.SemanticModel.GetSymbolInfo(syntax, context.CancellationToken);
-        if (attributeSymbol.Symbol?.ContainingType?.ToDisplayString() != "Exhaustive.UnionAttribute")
+        if (attributeSymbol.Symbol?.ContainingType?.ToDisplayString() != UnionAttributeName)
         {
             return;
         }
-
 
         var structDeclaration = syntax.AncestorsAndSelf().OfType<StructDeclarationSyntax>().FirstOrDefault();
         if (structDeclaration is null ||

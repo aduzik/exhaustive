@@ -88,4 +88,20 @@ public static class CompilationHelpers
             out outputCompilation,
             out diagnostics);
     }
+
+    /// <summary>
+    /// Runs the generator, and returns any warnings and errors from it or from compiling its output.
+    /// </summary>
+    public static IEnumerable<string> GetProblems(string source)
+    {
+        GenerateCompilation(
+            sources: [("Source.cs", source)],
+            out var compilation,
+            out var generatorDiagnostics);
+
+        return generatorDiagnostics
+            .Concat(compilation.GetDiagnostics())
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString());
+    }
 }

@@ -24,7 +24,7 @@ internal static class UnionSymbolExtensions
     {
         public AttributeData? UnionAttribute =>
             type.GetAttributes().FirstOrDefault(a =>
-                a.AttributeClass?.ToDisplayString() == "Exhaustive.UnionAttribute");
+                a.AttributeClass?.ToDisplayString() == UnionAttributeName);
 
         /// <summary>
         /// Whether the generator writes code, and so a kind enum, for this type.
