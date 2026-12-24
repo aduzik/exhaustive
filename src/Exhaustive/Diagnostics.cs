@@ -15,6 +15,7 @@ public static class Diagnostics
         [
             UnionStructMustBePartial,
             KindEnumNameClash,
+            KindNameMustBeIdentifier,
         ];
     }
 
@@ -31,7 +32,15 @@ public static class Diagnostics
     public static readonly DiagnosticDescriptor KindEnumNameClash =
         new(KindEnumNameClashId,
             "A union's generated enum must have a unique name",
-            "The union '{0}' can't generate the enum '{1}' because {2}",
+            "The union '{0}' can't generate the enum '{1}' because {2}. Set KindName on the [Union] attribute to choose another name.",
+            Usage,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor KindNameMustBeIdentifier =
+        new(KindNameMustBeIdentifierId,
+            "A union's KindName must be a valid identifier",
+            "The KindName '{0}' for the union '{1}' isn't a valid C# identifier",
             Usage,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
@@ -41,6 +50,7 @@ public static class DiagnosticIds
 {
     public const string UnionStructMustBePartialId = "EX0001";
     public const string KindEnumNameClashId = "EX0002";
+    public const string KindNameMustBeIdentifierId = "EX0003";
 }
 
 public static class DiagnosticCategories

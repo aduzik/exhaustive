@@ -27,19 +27,33 @@ public class UnionAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        if (union.HasInvalidKindName)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                Diagnostics.KindNameMustBeIdentifier,
+                GetAttributeLocation(),
+                union.CustomKindName,
+                union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
+            return;
+        }
+
         var reason = union.KindEnumClashReason;
         if (reason is null)
         {
             return;
         }
 
-        var attributeSyntax = union.UnionAttribute!.ApplicationSyntaxReference!.GetSyntax(context.CancellationToken);
         context.ReportDiagnostic(Diagnostic.Create(
             Diagnostics.KindEnumNameClash,
-            attributeSyntax.GetLocation(),
+            GetAttributeLocation(),
             union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
             union.KindEnumName,
             reason));
+
+        return;
+
+        Location GetAttributeLocation() =>
+            union.UnionAttribute!.ApplicationSyntaxReference!.GetSyntax(context.CancellationToken).GetLocation();
     }
 
     private static void AnalyzeSyntax(SyntaxNodeAnalysisContext context)

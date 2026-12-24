@@ -205,4 +205,46 @@ public class GeneratorTests
         await Assert.That(fileNames).Contains("Playground.Result.g.cs");
         await Assert.That(fileNames).Contains("Playground.Result`1.g.cs");
     }
+
+    [Test]
+    public async Task UnionsWithSameNameCanCoexistWhenKindNameIsSet()
+    {
+        const string source =
+            """
+            #nullable enable
+            using Exhaustive;
+
+            namespace Playground;
+
+            [Union]
+            public readonly partial struct Result
+            {
+                public partial int Code { get; }
+            }
+
+            [Union(KindName = "ResultOfTValueKind")]
+            public readonly partial struct Result<TValue>
+            {
+                public partial TValue Value { get; }
+            }
+
+            public static class Usage
+            {
+                public static bool IsCode(Result result) => result.Kind == ResultKind.Code;
+                public static bool IsValue(Result<string> result) => result.Kind == ResultOfTValueKind.Value;
+            }
+            """;
+
+        CompilationHelpers.GenerateCompilation(
+            sources: [("Result.cs", source)],
+            out var compilation,
+            out var generatorDiagnostics);
+
+        var problems = generatorDiagnostics
+            .Concat(compilation.GetDiagnostics())
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString());
+
+        await Assert.That(problems).IsEmpty();
+    }
 }

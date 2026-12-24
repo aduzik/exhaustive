@@ -33,7 +33,7 @@ public class KindEnumClashTests
 
         await Assert.That(diagnostics.Select(d => d.GetMessage())).IsEquivalentTo(
         [
-            "The union 'Result<TValue>' can't generate the enum 'ResultKind' because the union 'Result' already generates it",
+            "The union 'Result<TValue>' can't generate the enum 'ResultKind' because the union 'Result' already generates it. Set KindName on the [Union] attribute to choose another name.",
         ]);
         await Assert.That(diagnostics[0].Location.GetLineSpan().StartLinePosition.Line).IsEqualTo(3);
     }
@@ -66,7 +66,44 @@ public class KindEnumClashTests
 
         await Assert.That(diagnostics.Select(d => d.GetMessage())).IsEquivalentTo(
         [
-            "The union 'Result' can't generate the enum 'ResultKind' because a type with that name already exists",
+            "The union 'Result' can't generate the enum 'ResultKind' because a type with that name already exists. Set KindName on the [Union] attribute to choose another name.",
+        ]);
+    }
+
+    [Test]
+    public async Task ReportsErrorWhenKindNameMatchesAnotherUnion(CancellationToken cancellationToken)
+    {
+        // "A" sorts first, but the union using its default name keeps it.
+        var diagnostics = await AnalyzeAsync(
+            $$"""
+              {{ResultUnion}}
+              [Union(KindName = "ResultKind")]
+              public readonly partial struct A
+              {
+                  public partial int Code { get; }
+              }
+              """,
+            cancellationToken);
+
+        await Assert.That(diagnostics.Select(d => d.GetMessage())).IsEquivalentTo(
+        [
+            "The union 'A' can't generate the enum 'ResultKind' because the union 'Result' already generates it. Set KindName on the [Union] attribute to choose another name.",
+        ]);
+    }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("my kind")]
+    [Arguments("1Kind")]
+    [Arguments("class")]
+    [Arguments("My.Kind")]
+    public async Task ReportsErrorWhenKindNameIsNotAnIdentifier(string kindName, CancellationToken cancellationToken)
+    {
+        var diagnostics = await AnalyzeAsync(ResultUnion.Replace("[Union]", $"[Union(KindName = \"{kindName}\")]"), cancellationToken);
+
+        await Assert.That(diagnostics.Select(d => d.GetMessage())).IsEquivalentTo(
+        [
+            $"The KindName '{kindName}' for the union 'Result' isn't a valid C# identifier",
         ]);
     }
 
@@ -79,6 +116,9 @@ public class KindEnumClashTests
     [Arguments(ResultUnion + "\nnamespace Other { public enum ResultKind { A } }")]
     // Not a union, so it has no enum.
     [Arguments(ResultUnion + "\npublic struct Result<T>;")]
+    [Arguments(ResultUnion + "\n[Union(KindName = \"OtherKind\")] public partial struct Result<T> { public partial T Value { get; } }")]
+    // Null means the default name.
+    [Arguments("[Union(KindName = null)] public partial struct Result { public partial int Code { get; } }")]
     // Unions without cases don't generate anything.
     [Arguments(ResultUnion + "\n[Union] public partial struct Result<T>;")]
     public async Task DoesNotReportErrorWhenNamesDoNotClash(string source, CancellationToken cancellationToken)
@@ -89,6 +129,11 @@ public class KindEnumClashTests
     [Test]
     [Arguments(ResultUnion + "\n" + GenericResultUnion)]
     [Arguments(ResultUnion + "\npublic enum ResultKind { A }")]
+    // Two unions of the same arity that both need a fallback name.
+    [Arguments(ResultUnion +
+               "\n[Union(KindName = \"ResultKind\")] public partial struct A { public partial int Code { get; } }" +
+               "\n[Union(KindName = \"ResultKind\")] public partial struct B { public partial int Code { get; } }")]
+    [Arguments("[Union(KindName = \"my kind\")] public partial struct Result { public partial int Code { get; } }")]
     public async Task GeneratedCodeCompilesWhenNamesClash(string types, CancellationToken cancellationToken)
     {
         // Compiler errors such as CS0101 would stop a build before it shows the analyzer's error.

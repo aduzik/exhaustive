@@ -34,7 +34,18 @@ internal static class UnionSymbolExtensions
             declaration.Modifiers.Any(SyntaxKind.PartialKeyword) &&
             type.GetMembers().OfType<IPropertySymbol>().Any(p => p.IsUnionCase);
 
-        public string KindEnumName => type.Name + "Kind";
+        /// <summary>
+        /// The <c>KindName</c> set on the attribute, which may not be a valid identifier.
+        /// </summary>
+        public string? CustomKindName =>
+            type.UnionAttribute?.NamedArguments.FirstOrDefault(a => a.Key == "KindName").Value.Value as string;
+
+        public bool HasInvalidKindName =>
+            type.CustomKindName is { } name &&
+            (!SyntaxFacts.IsValidIdentifier(name) || SyntaxFacts.GetKeywordKind(name) != SyntaxKind.None);
+
+        public string KindEnumName =>
+            type.CustomKindName is { } name && !type.HasInvalidKindName ? name : type.Name + "Kind";
 
         /// <summary>
         /// Why this union can't use <c>KindEnumName</c>, or null if it can.
@@ -54,10 +65,13 @@ internal static class UnionSymbolExtensions
                     return "a type with that name already exists";
                 }
 
-                // The union with the fewest type parameters keeps the name.
-                var owner = @namespace.GetTypeMembers(type.Name)
-                    .Where(t => t.IsGeneratedUnion)
-                    .OrderBy(t => t.Arity)
+                // A union using its default name keeps it, then the one with the fewest type parameters.
+                var enumName = type.KindEnumName;
+                var owner = @namespace.GetTypeMembers()
+                    .Where(t => t.TypeKind == TypeKind.Struct && t.IsGeneratedUnion && t.KindEnumName == enumName)
+                    .OrderBy(t => t.CustomKindName is not null)
+                    .ThenBy(t => t.Arity)
+                    .ThenBy(t => t.Name, StringComparer.Ordinal)
                     .FirstOrDefault();
 
                 return owner is null || SymbolEqualityComparer.Default.Equals(owner, type)
