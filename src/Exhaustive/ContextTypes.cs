@@ -7,7 +7,8 @@ internal record UnionTypeContext(
     string TypeName,
     ListWrapper<GenericContext> Generics,
     ListWrapper<PropertyContext> Properties,
-    string EnumName);
+    string EnumName,
+    bool HasImplicitConversions);
 
 [Flags]
 internal enum TypeNullability

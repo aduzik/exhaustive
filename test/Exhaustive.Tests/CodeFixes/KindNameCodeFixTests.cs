@@ -16,6 +16,8 @@ public class KindNameCodeFixTests
     [Arguments("Result<TValue>", "class ResultOfTValueKind;", "", "(KindName = \"ResultOfTValueKind2\")")]
     [Arguments("Result<TValue>", "class ResultOfTValueKind; class ResultOfTValueKind2;", "", "(KindName = \"ResultOfTValueKind3\")")]
     [Arguments("Result<TValue>", "[Union] public partial struct ResultOfTValue { public partial int Code { get; } }", "", "(KindName = \"ResultOfTValueKind2\")")]
+    // Other arguments are kept.
+    [Arguments("Result<TValue>", "", "(ImplicitConversions = false)", "(ImplicitConversions = false, KindName = \"ResultOfTValueKind\")")]
     // A custom name that clashes is replaced, with the default name if it's free.
     [Arguments("Other", "", "(KindName = \"ResultKind\")", "(KindName = \"OtherKind\")")]
     [Arguments("Other", "class OtherKind;", "(KindName = \"ResultKind\")", "(KindName = \"OtherUnionKind\")")]

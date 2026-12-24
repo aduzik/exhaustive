@@ -16,10 +16,10 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         context.EnableConcurrentExecution();
 
         context.RegisterSyntaxNodeAction(AnalyzeSyntax, SyntaxKind.Attribute);
-        context.RegisterSymbolAction(AnalyzeKindEnumName, SymbolKind.NamedType);
+        context.RegisterSymbolAction(AnalyzeUnion, SymbolKind.NamedType);
     }
 
-    private static void AnalyzeKindEnumName(SymbolAnalysisContext context)
+    private static void AnalyzeUnion(SymbolAnalysisContext context)
     {
         var union = (INamedTypeSymbol)context.Symbol;
         if (union.ContainingType is not null || !union.IsGeneratedUnion)
@@ -27,35 +27,39 @@ public class UnionAnalyzer : DiagnosticAnalyzer
             return;
         }
 
+        var location = union.UnionAttribute!.ApplicationSyntaxReference!
+            .GetSyntax(context.CancellationToken)
+            .GetLocation();
+        var unionName = union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+
         if (union.HasInvalidKindName)
         {
             context.ReportDiagnostic(Diagnostic.Create(
                 Diagnostics.KindNameMustBeIdentifier,
-                GetAttributeLocation(),
+                location,
                 union.CustomKindName,
-                union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)));
-            return;
+                unionName));
         }
-
-        var reason = union.KindEnumClashReason;
-        if (reason is null)
+        else if (union.KindEnumClashReason is { } clashReason)
         {
-            return;
+            context.ReportDiagnostic(Diagnostic.Create(
+                Diagnostics.KindEnumNameClash,
+                location,
+                ImmutableDictionary<string, string?>.Empty
+                    .Add(DiagnosticProperties.SuggestedKindName, union.GetSuggestedKindName()),
+                unionName,
+                union.KindEnumName,
+                clashReason));
         }
 
-        context.ReportDiagnostic(Diagnostic.Create(
-            Diagnostics.KindEnumNameClash,
-            GetAttributeLocation(),
-            ImmutableDictionary<string, string?>.Empty
-                .Add(DiagnosticProperties.SuggestedKindName, union.GetSuggestedKindName()),
-            union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
-            union.KindEnumName,
-            reason));
-
-        return;
-
-        Location GetAttributeLocation() =>
-            union.UnionAttribute!.ApplicationSyntaxReference!.GetSyntax(context.CancellationToken).GetLocation();
+        if (union.WantsImplicitConversions && union.ImplicitConversionProblem is { } conversionProblem)
+        {
+            context.ReportDiagnostic(Diagnostic.Create(
+                Diagnostics.ImplicitConversionsNotPossible,
+                location,
+                unionName,
+                conversionProblem));
+        }
     }
 
     private static void AnalyzeSyntax(SyntaxNodeAnalysisContext context)

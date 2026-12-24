@@ -44,9 +44,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
             .Select(p => new GenericContext(p.Name, p.HasValueTypeConstraint))
             .ToImmutableList();
 
-        var properties = union.GetMembers()
-            .OfType<IPropertySymbol>()
-            .Where(p => p.IsUnionCase)
+        var properties = union.UnionCases
             .Select(p => new PropertyContext(
                 p.Type.ToDisplayString(TypeDisplayFormat),
                 GetNullability(p.Type),
@@ -60,7 +58,10 @@ public class UnionSourceGenerator : IIncrementalGenerator
             ? union.KindEnumName
             : $"{union.KindEnumName}_{union.Name}_{union.Arity}";
 
-        return new UnionTypeContext(@namespace, union.Name, generics, properties, enumName);
+        // As above, leave out conversions that wouldn't compile, so that the analyzer's error is shown.
+        var hasImplicitConversions = union.WantsImplicitConversions && union.ImplicitConversionProblem is null;
+
+        return new UnionTypeContext(@namespace, union.Name, generics, properties, enumName, hasImplicitConversions);
     }
 
     private static TypeNullability GetNullability(ITypeSymbol type)
@@ -143,6 +144,13 @@ public class UnionSourceGenerator : IIncrementalGenerator
                                     /// Defaults to the union's name followed by "Kind".
                                     /// </summary>
                                     public string? KindName { get; set; }
+
+                                    /// <summary>
+                                    /// Whether values convert implicitly between the union and the types of its cases.
+                                    /// Must be false if cases share a type, or if C# doesn't allow conversions for one.
+                                    /// Defaults to true.
+                                    /// </summary>
+                                    public bool ImplicitConversions { get; set; } = true;
                                 }
                             }
                             """,

@@ -30,6 +30,9 @@ public class UnionCodeFixer : CodeFixProvider
                 case DiagnosticIds.KindEnumNameClashId:
                     RegisterSetKindNameFix(context, diagnostic, attribute);
                     break;
+                case DiagnosticIds.ImplicitConversionsNotPossibleId:
+                    RegisterTurnOffConversionsFix(context, diagnostic, attribute);
+                    break;
             }
         }
     }
@@ -45,27 +48,53 @@ public class UnionCodeFixer : CodeFixProvider
         context.RegisterCodeFix(
             CodeAction.Create(
                 $"Set KindName to '{kindName}'",
-                ct => SetKindName(context.Document, attribute, kindName, ct),
+                ct => SetArgument(
+                    context.Document,
+                    attribute,
+                    "KindName",
+                    SyntaxFactory.LiteralExpression(
+                        SyntaxKind.StringLiteralExpression,
+                        SyntaxFactory.Literal(kindName)),
+                    ct),
                 equivalenceKey: "Set KindName"),
             diagnostic);
     }
 
-    private static async Task<Document> SetKindName(
-        Document document, AttributeSyntax attribute, string kindName, CancellationToken cancellationToken)
+    private static void RegisterTurnOffConversionsFix(
+        CodeFixContext context, Diagnostic diagnostic, AttributeSyntax attribute)
+    {
+        context.RegisterCodeFix(
+            CodeAction.Create(
+                "Set ImplicitConversions to false",
+                ct => SetArgument(
+                    context.Document,
+                    attribute,
+                    "ImplicitConversions",
+                    SyntaxFactory.LiteralExpression(SyntaxKind.FalseLiteralExpression),
+                    ct),
+                equivalenceKey: "Set ImplicitConversions to false"),
+            diagnostic);
+    }
+
+    /// <summary>
+    /// Sets a named argument on the attribute, keeping any others.
+    /// </summary>
+    private static async Task<Document> SetArgument(
+        Document document,
+        AttributeSyntax attribute,
+        string name,
+        ExpressionSyntax value,
+        CancellationToken cancellationToken)
     {
         var existingValue = attribute.ArgumentList?.Arguments
-            .FirstOrDefault(a => a.NameEquals?.Name.Identifier.ValueText == "KindName")
+            .FirstOrDefault(a => a.NameEquals?.Name.Identifier.ValueText == name)
             ?.Expression;
 
-        // KindName is the attribute's only argument, so without it there are no others to keep.
         var updatedAttribute = existingValue is null
-            ? attribute.WithArgumentList(SyntaxFactory.ParseAttributeArgumentList($"(KindName = \"{kindName}\")"))
-            : attribute.ReplaceNode(
-                existingValue,
-                SyntaxFactory.LiteralExpression(
-                        SyntaxKind.StringLiteralExpression,
-                        SyntaxFactory.Literal(kindName))
-                    .WithTriviaFrom(existingValue));
+            ? attribute.AddArgumentListArguments(
+                SyntaxFactory.AttributeArgument(value)
+                    .WithNameEquals(SyntaxFactory.NameEquals(name)))
+            : attribute.ReplaceNode(existingValue, value.WithTriviaFrom(existingValue));
 
         var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         return document.WithSyntaxRoot(root!.ReplaceNode(attribute, updatedAttribute));
@@ -111,5 +140,6 @@ public class UnionCodeFixer : CodeFixProvider
     [
         DiagnosticIds.UnionStructMustBePartialId,
         DiagnosticIds.KindEnumNameClashId,
+        DiagnosticIds.ImplicitConversionsNotPossibleId,
     ];
 }
