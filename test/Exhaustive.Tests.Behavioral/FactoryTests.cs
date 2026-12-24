@@ -55,4 +55,17 @@ public class FactoryTests
 
         await Assert.That(Act).Throws<InvalidCastException>();
     }
+
+    [Test]
+    public async Task CasesWithSameTypeAreToldApart()
+    {
+        var ok = Validation.FromOk("text");
+        var error = Validation.FromError("text");
+
+        await Assert.That(ok.Kind).IsEqualTo(ValidationKind.Ok);
+        await Assert.That(ok.Ok).IsEqualTo("text");
+        await Assert.That(error.Kind).IsEqualTo(ValidationKind.Error);
+        await Assert.That(error.Error).IsEqualTo("text");
+        await Assert.That(ok.Equals(error)).IsFalse();
+    }
 }

@@ -118,6 +118,11 @@ internal static partial class CodeWriterHelpers
 
         public void WriteConversionOperators(UnionTypeContext context)
         {
+            if (!context.HasImplicitConversions)
+            {
+                return;
+            }
+
             foreach (var property in context.Properties)
             {
                 using (writer

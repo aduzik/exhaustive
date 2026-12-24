@@ -16,6 +16,7 @@ public static class Diagnostics
             UnionStructMustBePartial,
             KindEnumNameClash,
             KindNameMustBeIdentifier,
+            ImplicitConversionsNotPossible,
         ];
     }
 
@@ -44,6 +45,14 @@ public static class Diagnostics
             Usage,
             DiagnosticSeverity.Error,
             isEnabledByDefault: true);
+
+    public static readonly DiagnosticDescriptor ImplicitConversionsNotPossible =
+        new(ImplicitConversionsNotPossibleId,
+            "A union's implicit conversions must be possible for all of its cases",
+            "The union '{0}' can't have implicit conversions because {1}. Set ImplicitConversions = false on the [Union] attribute.",
+            Usage,
+            DiagnosticSeverity.Error,
+            isEnabledByDefault: true);
 }
 
 public static class DiagnosticProperties
@@ -59,6 +68,7 @@ public static class DiagnosticIds
     public const string UnionStructMustBePartialId = "EX0001";
     public const string KindEnumNameClashId = "EX0002";
     public const string KindNameMustBeIdentifierId = "EX0003";
+    public const string ImplicitConversionsNotPossibleId = "EX0004";
 }
 
 public static class DiagnosticCategories

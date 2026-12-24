@@ -1,7 +1,6 @@
 using System.Collections.Immutable;
 
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.Diagnostics;
 
 namespace Exhaustive.Tests.Analyzer;
 
@@ -142,20 +141,6 @@ public class KindEnumClashTests
 
     private static string CreateSource(string types) => $"using Exhaustive;\nnamespace Playground\n{{\n{types}\n}}";
 
-    /// <summary>
-    /// Runs the analyzer on the generator's output, as in a real build, so that generated enums are present.
-    /// </summary>
-    private static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string types, CancellationToken cancellationToken)
-    {
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Unions.cs", CreateSource(types))],
-            out var compilation,
-            out _);
-
-        var diagnostics = await compilation
-            .WithAnalyzers([new UnionAnalyzer()])
-            .GetAnalyzerDiagnosticsAsync(cancellationToken);
-
-        return diagnostics;
-    }
+    private static Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string types, CancellationToken cancellationToken) =>
+        CompilationHelpers.AnalyzeAsync(CreateSource(types), cancellationToken);
 }

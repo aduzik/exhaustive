@@ -9,6 +9,13 @@ namespace Exhaustive;
 /// </summary>
 internal static class UnionSymbolExtensions
 {
+    /// <summary>
+    /// Gives the same text for types that C# doesn't allow separate conversions for, by leaving out
+    /// nullable annotations and tuple element names.
+    /// </summary>
+    private static readonly SymbolDisplayFormat ConversionTypeFormat = SymbolDisplayFormat.FullyQualifiedFormat
+        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.ExpandValueTuple);
+
     extension(IPropertySymbol property)
     {
         public bool IsUnionCase =>
@@ -32,13 +39,54 @@ internal static class UnionSymbolExtensions
         public bool IsGeneratedUnion =>
             type.UnionAttribute?.ApplicationSyntaxReference?.GetSyntax() is { Parent.Parent: StructDeclarationSyntax declaration } &&
             declaration.Modifiers.Any(SyntaxKind.PartialKeyword) &&
-            type.GetMembers().OfType<IPropertySymbol>().Any(p => p.IsUnionCase);
+            type.UnionCases.Any();
+
+        public IEnumerable<IPropertySymbol> UnionCases =>
+            type.GetMembers().OfType<IPropertySymbol>().Where(p => p.IsUnionCase);
+
+        /// <summary>
+        /// The <c>ImplicitConversions</c> set on the attribute, or true by default.
+        /// </summary>
+        public bool WantsImplicitConversions => type.GetUnionArgument("ImplicitConversions") is not false;
+
+        /// <summary>
+        /// Why this union can't have implicit conversions for all of its cases, or null if it can.
+        /// </summary>
+        public string? ImplicitConversionProblem
+        {
+            get
+            {
+                // C# doesn't allow a struct to declare conversions for interfaces or its own base types.
+                var unsupportedCase = type.UnionCases.FirstOrDefault(p =>
+                    p.Type.TypeKind == TypeKind.Interface ||
+                    p.Type.SpecialType is SpecialType.System_Object or SpecialType.System_ValueType);
+                if (unsupportedCase is not null)
+                {
+                    return $"C# doesn't allow them for the type of '{unsupportedCase.Name}', '{GetTypeName(unsupportedCase)}'";
+                }
+
+                // A value of a shared type doesn't say which case it's for.
+                var sharedCases = type.UnionCases
+                    .GroupBy(p => p.Type.ToDisplayString(ConversionTypeFormat))
+                    .FirstOrDefault(g => g.Count() > 1);
+
+                return sharedCases is null
+                    ? null
+                    : $"{string.Join(" and ", sharedCases.Select(p => $"'{p.Name}'"))} have the same type, '{GetTypeName(sharedCases.First())}'";
+
+                static string GetTypeName(IPropertySymbol property) =>
+                    property.Type.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat);
+            }
+        }
+
+        private object? GetUnionArgument(string name) =>
+            type.UnionAttribute?.NamedArguments.FirstOrDefault(a => a.Key == name).Value.Value;
 
         /// <summary>
         /// The <c>KindName</c> set on the attribute, which may not be a valid identifier.
         /// </summary>
         public string? CustomKindName =>
-            type.UnionAttribute?.NamedArguments.FirstOrDefault(a => a.Key == "KindName").Value.Value as string;
+            type.GetUnionArgument("KindName") as string;
 
         public bool HasInvalidKindName =>
             type.CustomKindName is { } name &&

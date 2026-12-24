@@ -2,6 +2,7 @@ using System.Collections.Immutable;
 
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.CSharp;
+using Microsoft.CodeAnalysis.Diagnostics;
 using Microsoft.CodeAnalysis.Testing;
 
 namespace Exhaustive.Tests;
@@ -103,5 +104,20 @@ public static class CompilationHelpers
             .Concat(compilation.GetDiagnostics())
             .Where(d => d.Severity >= DiagnosticSeverity.Warning)
             .Select(d => d.ToString());
+    }
+
+    /// <summary>
+    /// Runs the analyzer on the generator's output, as in a real build, so that generated types are present.
+    /// </summary>
+    public static async Task<ImmutableArray<Diagnostic>> AnalyzeAsync(string source, CancellationToken cancellationToken)
+    {
+        GenerateCompilation(
+            sources: [("Source.cs", source)],
+            out var compilation,
+            out _);
+
+        return await compilation
+            .WithAnalyzers([new UnionAnalyzer()])
+            .GetAnalyzerDiagnosticsAsync(cancellationToken);
     }
 }
