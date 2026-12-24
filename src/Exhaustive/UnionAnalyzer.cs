@@ -46,6 +46,8 @@ public class UnionAnalyzer : DiagnosticAnalyzer
         context.ReportDiagnostic(Diagnostic.Create(
             Diagnostics.KindEnumNameClash,
             GetAttributeLocation(),
+            ImmutableDictionary<string, string?>.Empty
+                .Add(DiagnosticProperties.SuggestedKindName, union.GetSuggestedKindName()),
             union.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat),
             union.KindEnumName,
             reason));

@@ -14,13 +14,66 @@ public class UnionCodeFixer : CodeFixProvider
     public override async Task RegisterCodeFixesAsync(CodeFixContext context)
     {
         var root = await context.Document.GetSyntaxRootAsync(context.CancellationToken);
-        var diagnostic = context.Diagnostics.First();
-        var diagnosticSpan = diagnostic.Location.SourceSpan;
 
-        var structDeclaration = root!.FindToken(diagnosticSpan.Start).Parent!
-            .AncestorsAndSelf()
-            .OfType<StructDeclarationSyntax>()
-            .First();
+        foreach (var diagnostic in context.Diagnostics)
+        {
+            var attribute = root!.FindToken(diagnostic.Location.SourceSpan.Start).Parent!
+                .AncestorsAndSelf()
+                .OfType<AttributeSyntax>()
+                .First();
+
+            switch (diagnostic.Id)
+            {
+                case DiagnosticIds.UnionStructMustBePartialId:
+                    RegisterMakePartialFix(context, diagnostic, attribute);
+                    break;
+                case DiagnosticIds.KindEnumNameClashId:
+                    RegisterSetKindNameFix(context, diagnostic, attribute);
+                    break;
+            }
+        }
+    }
+
+    private static void RegisterSetKindNameFix(CodeFixContext context, Diagnostic diagnostic, AttributeSyntax attribute)
+    {
+        if (!diagnostic.Properties.TryGetValue(DiagnosticProperties.SuggestedKindName, out var kindName) ||
+            kindName is null)
+        {
+            return;
+        }
+
+        context.RegisterCodeFix(
+            CodeAction.Create(
+                $"Set KindName to '{kindName}'",
+                ct => SetKindName(context.Document, attribute, kindName, ct),
+                equivalenceKey: "Set KindName"),
+            diagnostic);
+    }
+
+    private static async Task<Document> SetKindName(
+        Document document, AttributeSyntax attribute, string kindName, CancellationToken cancellationToken)
+    {
+        var existingValue = attribute.ArgumentList?.Arguments
+            .FirstOrDefault(a => a.NameEquals?.Name.Identifier.ValueText == "KindName")
+            ?.Expression;
+
+        // KindName is the attribute's only argument, so without it there are no others to keep.
+        var updatedAttribute = existingValue is null
+            ? attribute.WithArgumentList(SyntaxFactory.ParseAttributeArgumentList($"(KindName = \"{kindName}\")"))
+            : attribute.ReplaceNode(
+                existingValue,
+                SyntaxFactory.LiteralExpression(
+                        SyntaxKind.StringLiteralExpression,
+                        SyntaxFactory.Literal(kindName))
+                    .WithTriviaFrom(existingValue));
+
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
+        return document.WithSyntaxRoot(root!.ReplaceNode(attribute, updatedAttribute));
+    }
+
+    private static void RegisterMakePartialFix(CodeFixContext context, Diagnostic diagnostic, AttributeSyntax attribute)
+    {
+        var structDeclaration = attribute.Ancestors().OfType<StructDeclarationSyntax>().First();
 
         context.RegisterCodeFix(
             CodeAction.Create(
@@ -56,6 +109,7 @@ public class UnionCodeFixer : CodeFixProvider
 
     public override ImmutableArray<string> FixableDiagnosticIds =>
     [
-        DiagnosticIds.UnionStructMustBePartialId
+        DiagnosticIds.UnionStructMustBePartialId,
+        DiagnosticIds.KindEnumNameClashId,
     ];
 }

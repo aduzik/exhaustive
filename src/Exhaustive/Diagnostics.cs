@@ -46,6 +46,14 @@ public static class Diagnostics
             isEnabledByDefault: true);
 }
 
+public static class DiagnosticProperties
+{
+    /// <summary>
+    /// An unused enum name that the code fix can set as the union's <c>KindName</c>.
+    /// </summary>
+    public const string SuggestedKindName = nameof(SuggestedKindName);
+}
+
 public static class DiagnosticIds
 {
     public const string UnionStructMustBePartialId = "EX0001";

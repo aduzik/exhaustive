@@ -79,5 +79,38 @@ internal static class UnionSymbolExtensions
                     : $"the union '{owner.ToDisplayString(SymbolDisplayFormat.MinimallyQualifiedFormat)}' already generates it";
             }
         }
+
+        /// <summary>
+        /// An unused name for this union's enum, such as <c>ResultOfTValueKind</c> for <c>Result&lt;TValue&gt;</c>.
+        /// </summary>
+        public string GetSuggestedKindName()
+        {
+            var @namespace = type.ContainingNamespace;
+            var unionEnumNames = new HashSet<string>(@namespace.GetTypeMembers()
+                .Where(t => t.TypeKind == TypeKind.Struct && t.IsGeneratedUnion)
+                .Select(t => t.KindEnumName));
+
+            var defaultName = type.Name + "Kind";
+            if (type.CustomKindName is not null && IsUnused(defaultName))
+            {
+                return defaultName;
+            }
+
+            var baseName = type.IsGenericType
+                ? $"{type.Name}Of{string.Join("And", type.TypeParameters.Select(p => p.Name))}Kind"
+                : type.Name + "UnionKind";
+
+            var name = baseName;
+            for (var suffix = 2; !IsUnused(name); suffix++)
+            {
+                name = baseName + suffix;
+            }
+
+            return name;
+
+            bool IsUnused(string candidate) =>
+                !unionEnumNames.Contains(candidate) &&
+                @namespace.GetTypeMembers(candidate, arity: 0).IsEmpty;
+        }
     }
 }
