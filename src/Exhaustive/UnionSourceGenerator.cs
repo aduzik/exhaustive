@@ -6,15 +6,12 @@ using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 using Microsoft.CodeAnalysis.Text;
 
-using static Exhaustive.CodeWriterHelpers;
-
 namespace Exhaustive;
 
 [Generator]
 public class UnionSourceGenerator : IIncrementalGenerator
 {
-    private static readonly SymbolDisplayFormat SymbolDisplayFormat = SymbolDisplayFormat.FullyQualifiedFormat
-        .WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Included)
+    private static readonly SymbolDisplayFormat TypeDisplayFormat = SymbolDisplayFormat.FullyQualifiedFormat
         .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
     private static readonly SymbolDisplayFormat NamespaceDisplayFormat = SymbolDisplayFormat.FullyQualifiedFormat
@@ -22,125 +19,112 @@ public class UnionSourceGenerator : IIncrementalGenerator
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
-        var unionSyntaxProvider = context.SyntaxProvider.ForAttributeWithMetadataName(
-            "Exhaustive.UnionAttribute",
+        var unions = context.SyntaxProvider.ForAttributeWithMetadataName(
+            UnionAttributeName,
             static (node, _) => node is StructDeclarationSyntax structDeclaration &&
                                 structDeclaration.Modifiers.Any(SyntaxKind.PartialKeyword),
-            static (syntaxContext, _) =>
-            {
-                var symbol = (INamedTypeSymbol)syntaxContext.TargetSymbol;
+            static (syntaxContext, _) => CreateUnionContext((INamedTypeSymbol)syntaxContext.TargetSymbol));
 
-                var typeParameters = symbol.TypeParameters
-                    .Select(p => new GenericContext(p.Name, p.HasValueTypeConstraint))
-                    .ToImmutableList();
-
-                bool hasReferenceTypes = false;
-                var propertySymbols = symbol.GetMembers()
-                    .Where(m => m.Kind == SymbolKind.Property)
-                    .Cast<IPropertySymbol>()
-                    .Where(prop => prop.IsUnionCase)
-                    .Select(prop =>
-                    {
-                        var isReferenceType = prop.Type.IsReferenceType;
-                        hasReferenceTypes |= isReferenceType;
-
-                        return new PropertyContext(
-                            prop.Type.ToDisplayString(SymbolDisplayFormat),
-                            isReferenceType
-                                ? (TypeNullability.ReferenceType | (
-                                    prop.Type.NullableAnnotation == NullableAnnotation.Annotated
-                                        ? TypeNullability.Nullable
-                                        : TypeNullability.None))
-                                : prop.Type is ITypeParameterSymbol
-                                {
-                                    IsValueType: false,
-                                    NullableAnnotation: not NullableAnnotation.Annotated
-                                }
-                                    ? TypeNullability.MaybeNullDefault
-                                    : TypeNullability.None,
-                            prop.DeclaredAccessibility,
-                            prop.Name);
-                    })
-                    .ToImmutableList();
-
-                return new UnionTypeContext(
-                    symbol.ContainingNamespace.IsGlobalNamespace
-                        ? string.Empty
-                        : symbol.ContainingNamespace.ToDisplayString(NamespaceDisplayFormat),
-                    symbol.Name,
-                    typeParameters,
-                    propertySymbols,
-                    hasReferenceTypes,
-                    // The analyzer reports clashes, but a build only shows its error if the generated code
-                    // has no duplicate types, so use a fallback name to keep the code valid.
-                    symbol.KindEnumClashReason is null
-                        ? symbol.KindEnumName
-                        : $"{symbol.KindEnumName}_{symbol.Name}_{symbol.Arity}");
-            });
-
-        context.RegisterSourceOutput(
-            unionSyntaxProvider,
-            GenerateUnion);
+        context.RegisterSourceOutput(unions, GenerateUnion);
 
         context.RegisterPostInitializationOutput(static postInitContext =>
         {
             postInitContext.AddEmbeddedAttributeDefinition();
-            AddUnionAttributes(postInitContext);
+            AddUnionAttribute(postInitContext);
         });
     }
 
-    private static void GenerateUnion(SourceProductionContext productionContext, UnionTypeContext record)
+    private static UnionTypeContext CreateUnionContext(INamedTypeSymbol union)
     {
-        var @namespace = record.Namespace;
-        ImmutableList<PropertyContext> properties = record.Properties;
+        var @namespace = union.ContainingNamespace.IsGlobalNamespace
+            ? string.Empty
+            : union.ContainingNamespace.ToDisplayString(NamespaceDisplayFormat);
 
-        if (properties.IsEmpty)
+        var generics = union.TypeParameters
+            .Select(p => new GenericContext(p.Name, p.HasValueTypeConstraint))
+            .ToImmutableList();
+
+        var properties = union.GetMembers()
+            .OfType<IPropertySymbol>()
+            .Where(p => p.IsUnionCase)
+            .Select(p => new PropertyContext(
+                p.Type.ToDisplayString(TypeDisplayFormat),
+                GetNullability(p.Type),
+                p.DeclaredAccessibility,
+                p.Name))
+            .ToImmutableList();
+
+        // The analyzer reports clashes, but a build only shows its error if the generated code
+        // has no duplicate types, so use a fallback name to keep the code valid.
+        var enumName = union.KindEnumClashReason is null
+            ? union.KindEnumName
+            : $"{union.KindEnumName}_{union.Name}_{union.Arity}";
+
+        return new UnionTypeContext(@namespace, union.Name, generics, properties, enumName);
+    }
+
+    private static TypeNullability GetNullability(ITypeSymbol type)
+    {
+        var isAnnotated = type.NullableAnnotation == NullableAnnotation.Annotated;
+
+        if (type.IsReferenceType)
+        {
+            return isAnnotated
+                ? TypeNullability.ReferenceType | TypeNullability.Nullable
+                : TypeNullability.ReferenceType;
+        }
+
+        return type is ITypeParameterSymbol { IsValueType: false } && !isAnnotated
+            ? TypeNullability.MaybeNullDefault
+            : TypeNullability.None;
+    }
+
+    private static void GenerateUnion(SourceProductionContext productionContext, UnionTypeContext union)
+    {
+        if (union.Properties.Count == 0)
         {
             return;
         }
 
-        var cw = new CodeWriter();
-        cw
-            .WriteAutoGeneratedComment()
-            .WriteNullableDirective()
+        var writer = new CodeWriter();
+        writer
+            .AppendLine("// <auto-generated/>")
+            .AppendLine("#nullable enable")
             .AppendLine();
 
         // Unions in the global namespace have no enclosing namespace block.
-        using (@namespace.Length > 0
-                   ? cw.AppendLine($"namespace {@namespace}").BeginBlock()
+        using (union.Namespace.Length > 0
+                   ? writer.AppendLine($"namespace {union.Namespace}").BeginBlock()
                    : null)
         {
-            cw.WriteStateInterface(record);
-            cw.WriteEnum(record);
+            writer.WriteStateInterface(union);
+            writer.WriteEnum(union);
 
-            using (cw
+            using (writer
                        .AppendLine(GeneratedAttributeText)
-                       .AppendLine($"partial struct {record.UnionType} : global::System.IEquatable<{record.UnionType}>")
+                       .AppendLine($"partial struct {union.UnionType} : global::System.IEquatable<{union.UnionType}>")
                        .BeginBlock())
             {
-                cw.WriteUnionFields(record);
-
-                cw.WriteKindProperty(record);
-                cw.WritePropertyDeclarations(record);
-
-                cw.WriteConstructor(record);
-                cw.WriteFactoryMethods(record);
-                cw.WriteHelperMethods(record);
-                // cw.WriteSwitchMethods(record);
-                cw.WriteConversionOperators(record);
-                cw.WriteEquatableImplementation(record);
-                cw.WriteStateStruct(record);
-                cw.WriteSwitcher(record);
-                cw.WriteMatcher(record);
+                writer.WriteUnionFields(union);
+                writer.WriteKindProperty(union);
+                writer.WritePropertyDeclarations(union);
+                writer.WriteConstructor(union);
+                writer.WriteFactoryMethods(union);
+                writer.WriteIsKindMethod(union);
+                writer.WriteConversionOperators(union);
+                writer.WriteUnionEquality(union);
+                writer.WriteStateStruct(union);
+                writer.WriteSwitcher(union);
+                writer.WriteMatcher(union);
             }
         }
 
         productionContext.AddSource(
-            GetHintFileName(record),
-            SourceText.From(cw.GetText(), Encoding.UTF8));
+            union.HintFileName,
+            SourceText.From(writer.GetText(), Encoding.UTF8));
     }
 
-    private static void AddUnionAttributes(IncrementalGeneratorPostInitializationContext postInitContext)
+    private static void AddUnionAttribute(IncrementalGeneratorPostInitializationContext postInitContext)
     {
         postInitContext.AddSource(
             "Exhaustive.UnionAttribute.cs",

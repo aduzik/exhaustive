@@ -171,26 +171,3 @@ internal partial class CodeWriter
         }
     }
 }
-
-internal class GroupedLinesWriter(CodeWriter writer) : IDisposable
-{
-    private bool _isEmpty = true;
-
-    public GroupedLinesWriter WriteLineGroup(Action<CodeWriter> writeAction)
-    {
-        if (!_isEmpty)
-        {
-            writer.AppendLine();
-        }
-
-        writeAction(writer);
-
-        _isEmpty = false;
-
-        return this;
-    }
-
-    public void Dispose()
-    {
-    }
-}

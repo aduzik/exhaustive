@@ -1,8 +1,12 @@
+using System.Collections;
 using System.Collections.Immutable;
 
 namespace Exhaustive;
 
-internal readonly struct ListWrapper<T> : IEquatable<ListWrapper<T>>
+/// <summary>
+/// A list with value equality, so that the generator can tell when its input hasn't changed.
+/// </summary>
+internal readonly struct ListWrapper<T> : IReadOnlyList<T>, IEquatable<ListWrapper<T>>
 {
     private readonly ImmutableList<T> _wrapped = ImmutableList.Create<T>();
 
@@ -13,6 +17,12 @@ internal readonly struct ListWrapper<T> : IEquatable<ListWrapper<T>>
 
     public static implicit operator ListWrapper<T>(ImmutableList<T> array) => new(array);
     public static implicit operator ImmutableList<T>(ListWrapper<T> list) => list._wrapped;
+
+    public int Count => _wrapped.Count;
+    public T this[int index] => _wrapped[index];
+
+    public IEnumerator<T> GetEnumerator() => _wrapped.GetEnumerator();
+    IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
     public bool Equals(ListWrapper<T> other)
     {

@@ -1,5 +1,3 @@
-using Microsoft.CodeAnalysis;
-
 namespace Exhaustive.Tests.Generator;
 
 public class GeneratorTests
@@ -47,16 +45,7 @@ public class GeneratorTests
               }
               """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Option.cs", source)],
-            out var compilation,
-            out _);
-
-        var problems = compilation.GetDiagnostics()
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 
     [Test]
@@ -81,16 +70,7 @@ public class GeneratorTests
               }
               """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Option.cs", source)],
-            out var compilation,
-            out _);
-
-        var problems = compilation.GetDiagnostics()
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 
     [Test]
@@ -118,17 +98,7 @@ public class GeneratorTests
               public record Circle;
               """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Shape.cs", source)],
-            out var compilation,
-            out var generatorDiagnostics);
-
-        var problems = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics())
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 
     [Test]
@@ -158,17 +128,7 @@ public class GeneratorTests
             }
             """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Shape.cs", source)],
-            out var compilation,
-            out var generatorDiagnostics);
-
-        var problems = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics())
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 
     [Test]
@@ -235,17 +195,7 @@ public class GeneratorTests
             }
             """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Result.cs", source)],
-            out var compilation,
-            out var generatorDiagnostics);
-
-        var problems = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics())
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 
     [Test]
@@ -273,16 +223,6 @@ public class GeneratorTests
               }
               """;
 
-        CompilationHelpers.GenerateCompilation(
-            sources: [("Shape.cs", source)],
-            out var compilation,
-            out var generatorDiagnostics);
-
-        var problems = generatorDiagnostics
-            .Concat(compilation.GetDiagnostics())
-            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
-            .Select(d => d.ToString());
-
-        await Assert.That(problems).IsEmpty();
+        await Assert.That(CompilationHelpers.GetProblems(source)).IsEmpty();
     }
 }
