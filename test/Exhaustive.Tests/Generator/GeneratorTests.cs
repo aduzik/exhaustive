@@ -247,4 +247,42 @@ public class GeneratorTests
 
         await Assert.That(problems).IsEmpty();
     }
+
+    [Test]
+    // A case with the same name as the enum.
+    [Arguments("[Union(KindName = \"Value\")]", "Value")]
+    [Arguments("[Union]", "ShapeKind")]
+    // A generated nested type with the same name as the enum.
+    [Arguments("[Union(KindName = \"SwitchExpression\")]", "Value")]
+    // The enum shares its name with the generated Kind property.
+    [Arguments("[Union(KindName = \"Kind\")]", "Value")]
+    public async Task KindEnumCanShareNameWithUnionMember(string attribute, string caseName)
+    {
+        var source =
+            $$"""
+              #nullable enable
+              using Exhaustive;
+
+              namespace My.App;
+
+              {{attribute}}
+              public readonly partial struct Shape
+              {
+                  public partial int {{caseName}} { get; }
+                  public partial string Text { get; }
+              }
+              """;
+
+        CompilationHelpers.GenerateCompilation(
+            sources: [("Shape.cs", source)],
+            out var compilation,
+            out var generatorDiagnostics);
+
+        var problems = generatorDiagnostics
+            .Concat(compilation.GetDiagnostics())
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString());
+
+        await Assert.That(problems).IsEmpty();
+    }
 }

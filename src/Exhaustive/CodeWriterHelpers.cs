@@ -51,7 +51,7 @@ internal static partial class CodeWriterHelpers
         {
             ImmutableList<PropertyContext> properties = context.Properties;
             using (writer
-                       .AppendLine($"public enum {context.EnumType}")
+                       .AppendLine($"public enum {context.EnumName}")
                        .BeginBlock())
             {
                 writer.AppendLine($"{UndefinedKind},");

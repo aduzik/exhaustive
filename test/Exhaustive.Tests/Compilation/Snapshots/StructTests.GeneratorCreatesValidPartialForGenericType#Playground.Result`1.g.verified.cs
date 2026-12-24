@@ -21,29 +21,29 @@ namespace Playground
     partial struct Result<TError> : global::System.IEquatable<Result<TError>>
     {
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
-        private readonly ResultKind __exhaustive_kind__;
+        private readonly global::Playground.ResultKind __exhaustive_kind__;
 
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly ExhaustiveState __exhaustive_state__;
 
-        public ResultKind Kind => __exhaustive_kind__;
+        public global::Playground.ResultKind Kind => __exhaustive_kind__;
 
         public partial global::Playground.Success Success
         {
-            get => __exhaustive_kind__ == ResultKind.Success
+            get => __exhaustive_kind__ == global::Playground.ResultKind.Success
                 ? ((IExhaustiveState<TError>)__exhaustive_state__).Success
                 : throw new global::System.InvalidOperationException();
         }
 
         public partial TError Error
         {
-            get => __exhaustive_kind__ == ResultKind.Error
+            get => __exhaustive_kind__ == global::Playground.ResultKind.Error
                 ? ((IExhaustiveState<TError>)__exhaustive_state__).Error
                 : throw new global::System.InvalidOperationException();
         }
 
         private Result(
-            ResultKind kind,
+            global::Playground.ResultKind kind,
             global::Playground.Success success = default,
             TError? error = default)
         {
@@ -56,7 +56,7 @@ namespace Playground
         public static Result<TError> FromSuccess(global::Playground.Success success)
         {
             return new Result<TError>(
-                ResultKind.Success,
+                global::Playground.ResultKind.Success,
                 success,
                 default);
         }
@@ -64,13 +64,13 @@ namespace Playground
         public static Result<TError> FromError(TError error)
         {
             return new Result<TError>(
-                ResultKind.Error,
+                global::Playground.ResultKind.Error,
                 default,
                 error);
         }
 
         public bool IsKind(
-            ResultKind kind)
+            global::Playground.ResultKind kind)
         {
             return this.__exhaustive_kind__ == kind;
         }
@@ -78,14 +78,14 @@ namespace Playground
         public static implicit operator Result<TError>(global::Playground.Success success)
         {
             return new Result<TError>(
-                ResultKind.Success,
+                global::Playground.ResultKind.Success,
                 success,
                 default);
         }
 
         public static implicit operator global::Playground.Success(Result<TError> union)
         {
-            return union.__exhaustive_kind__ == ResultKind.Success
+            return union.__exhaustive_kind__ == global::Playground.ResultKind.Success
                 ? (global::Playground.Success)(((IExhaustiveState<TError>)union.__exhaustive_state__)).Success
                 : throw new global::System.InvalidCastException();
         }
@@ -93,14 +93,14 @@ namespace Playground
         public static implicit operator Result<TError>(TError error)
         {
             return new Result<TError>(
-                ResultKind.Error,
+                global::Playground.ResultKind.Error,
                 default,
                 error);
         }
 
         public static implicit operator TError(Result<TError> union)
         {
-            return union.__exhaustive_kind__ == ResultKind.Error
+            return union.__exhaustive_kind__ == global::Playground.ResultKind.Error
                 ? (TError)(((IExhaustiveState<TError>)union.__exhaustive_state__)).Error
                 : throw new global::System.InvalidCastException();
         }
@@ -212,7 +212,7 @@ namespace Playground
             public void Success(
                 global::System.Action<global::Playground.Success> handler)
             {
-                if (this._hasResult || !this._union.IsKind(ResultKind.Success))
+                if (this._hasResult || !this._union.IsKind(global::Playground.ResultKind.Success))
                 {
                     return;
                 }
@@ -226,7 +226,7 @@ namespace Playground
                 global::System.Func<global::Playground.Success, bool> when,
                 global::System.Action<global::Playground.Success> handler)
             {
-                if (this._hasResult || !this._union.IsKind(ResultKind.Success))
+                if (this._hasResult || !this._union.IsKind(global::Playground.ResultKind.Success))
                 {
                     return;
                 }
@@ -244,7 +244,7 @@ namespace Playground
             public void Error(
                 global::System.Action<TError> handler)
             {
-                if (this._hasResult || !this._union.IsKind(ResultKind.Error))
+                if (this._hasResult || !this._union.IsKind(global::Playground.ResultKind.Error))
                 {
                     return;
                 }
@@ -258,7 +258,7 @@ namespace Playground
                 global::System.Func<TError, bool> when,
                 global::System.Action<TError> handler)
             {
-                if (this._hasResult || !this._union.IsKind(ResultKind.Error))
+                if (this._hasResult || !this._union.IsKind(global::Playground.ResultKind.Error))
                 {
                     return;
                 }
@@ -337,7 +337,7 @@ namespace Playground
                 global::System.Func<global::Playground.Success, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(ResultKind.Success))
+                    !this._union.IsKind(global::Playground.ResultKind.Success))
                 {
                     return;
                 }
@@ -352,7 +352,7 @@ namespace Playground
                 global::System.Func<global::Playground.Success, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(ResultKind.Success))
+                    !this._union.IsKind(global::Playground.ResultKind.Success))
                 {
                     return;
                 }
@@ -371,7 +371,7 @@ namespace Playground
                 global::System.Func<TError, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(ResultKind.Error))
+                    !this._union.IsKind(global::Playground.ResultKind.Error))
                 {
                     return;
                 }
@@ -386,7 +386,7 @@ namespace Playground
                 global::System.Func<TError, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(ResultKind.Error))
+                    !this._union.IsKind(global::Playground.ResultKind.Error))
                 {
                     return;
                 }

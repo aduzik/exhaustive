@@ -21,29 +21,29 @@ namespace InMemoryTestAssembly
     partial struct TestStruct : global::System.IEquatable<TestStruct>
     {
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
-        private readonly TestStructKind __exhaustive_kind__;
+        private readonly global::InMemoryTestAssembly.TestStructKind __exhaustive_kind__;
 
         [global::System.ComponentModel.EditorBrowsableAttribute(global::System.ComponentModel.EditorBrowsableState.Never)]
         private readonly ExhaustiveState __exhaustive_state__;
 
-        public TestStructKind Kind => __exhaustive_kind__;
+        public global::InMemoryTestAssembly.TestStructKind Kind => __exhaustive_kind__;
 
         public partial string StringValue
         {
-            get => __exhaustive_kind__ == TestStructKind.StringValue
+            get => __exhaustive_kind__ == global::InMemoryTestAssembly.TestStructKind.StringValue
                 ? ((IExhaustiveState)__exhaustive_state__).StringValue
                 : throw new global::System.InvalidOperationException();
         }
 
         public partial int IntValue
         {
-            get => __exhaustive_kind__ == TestStructKind.IntValue
+            get => __exhaustive_kind__ == global::InMemoryTestAssembly.TestStructKind.IntValue
                 ? ((IExhaustiveState)__exhaustive_state__).IntValue
                 : throw new global::System.InvalidOperationException();
         }
 
         private TestStruct(
-            TestStructKind kind,
+            global::InMemoryTestAssembly.TestStructKind kind,
             int intValue = default,
             object? objRef = default)
         {
@@ -56,7 +56,7 @@ namespace InMemoryTestAssembly
         public static TestStruct FromStringValue(string stringValue)
         {
             return new TestStruct(
-                TestStructKind.StringValue,
+                global::InMemoryTestAssembly.TestStructKind.StringValue,
                 default,
                 stringValue);
         }
@@ -64,13 +64,13 @@ namespace InMemoryTestAssembly
         public static TestStruct FromIntValue(int intValue)
         {
             return new TestStruct(
-                TestStructKind.IntValue,
+                global::InMemoryTestAssembly.TestStructKind.IntValue,
                 intValue,
                 default);
         }
 
         public bool IsKind(
-            TestStructKind kind)
+            global::InMemoryTestAssembly.TestStructKind kind)
         {
             return this.__exhaustive_kind__ == kind;
         }
@@ -78,14 +78,14 @@ namespace InMemoryTestAssembly
         public static implicit operator TestStruct(string stringValue)
         {
             return new TestStruct(
-                TestStructKind.StringValue,
+                global::InMemoryTestAssembly.TestStructKind.StringValue,
                 default,
                 stringValue);
         }
 
         public static implicit operator string(TestStruct union)
         {
-            return union.__exhaustive_kind__ == TestStructKind.StringValue
+            return union.__exhaustive_kind__ == global::InMemoryTestAssembly.TestStructKind.StringValue
                 ? (string)(((IExhaustiveState)union.__exhaustive_state__)).StringValue
                 : throw new global::System.InvalidCastException();
         }
@@ -93,14 +93,14 @@ namespace InMemoryTestAssembly
         public static implicit operator TestStruct(int intValue)
         {
             return new TestStruct(
-                TestStructKind.IntValue,
+                global::InMemoryTestAssembly.TestStructKind.IntValue,
                 intValue,
                 default);
         }
 
         public static implicit operator int(TestStruct union)
         {
-            return union.__exhaustive_kind__ == TestStructKind.IntValue
+            return union.__exhaustive_kind__ == global::InMemoryTestAssembly.TestStructKind.IntValue
                 ? (int)(((IExhaustiveState)union.__exhaustive_state__)).IntValue
                 : throw new global::System.InvalidCastException();
         }
@@ -212,7 +212,7 @@ namespace InMemoryTestAssembly
             public void StringValue(
                 global::System.Action<string> handler)
             {
-                if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
+                if (this._hasResult || !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.StringValue))
                 {
                     return;
                 }
@@ -226,7 +226,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<string, bool> when,
                 global::System.Action<string> handler)
             {
-                if (this._hasResult || !this._union.IsKind(TestStructKind.StringValue))
+                if (this._hasResult || !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.StringValue))
                 {
                     return;
                 }
@@ -244,7 +244,7 @@ namespace InMemoryTestAssembly
             public void IntValue(
                 global::System.Action<int> handler)
             {
-                if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
+                if (this._hasResult || !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.IntValue))
                 {
                     return;
                 }
@@ -258,7 +258,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<int, bool> when,
                 global::System.Action<int> handler)
             {
-                if (this._hasResult || !this._union.IsKind(TestStructKind.IntValue))
+                if (this._hasResult || !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.IntValue))
                 {
                     return;
                 }
@@ -337,7 +337,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<string, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(TestStructKind.StringValue))
+                    !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.StringValue))
                 {
                     return;
                 }
@@ -352,7 +352,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<string, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(TestStructKind.StringValue))
+                    !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.StringValue))
                 {
                     return;
                 }
@@ -371,7 +371,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<int, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(TestStructKind.IntValue))
+                    !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.IntValue))
                 {
                     return;
                 }
@@ -386,7 +386,7 @@ namespace InMemoryTestAssembly
                 global::System.Func<int, T> handler)
             {
                 if (this._hasMatch ||
-                    !this._union.IsKind(TestStructKind.IntValue))
+                    !this._union.IsKind(global::InMemoryTestAssembly.TestStructKind.IntValue))
                 {
                     return;
                 }

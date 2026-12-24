@@ -8,6 +8,14 @@ internal static class ContextTypeExtensions
     {
         public string UnionType => context.GetTypeName(context.TypeName);
         public string StateInterfaceType => context.GetTypeName(Constants.StateInterfaceType);
+
+        /// <summary>
+        /// The fully qualified enum, because the union may have a member with the same name.
+        /// </summary>
+        public string EnumType => context.Namespace.Length > 0
+            ? $"global::{context.Namespace}.{context.EnumName}"
+            : $"global::{context.EnumName}";
+
         public string StateAccessor => $"(({context.StateInterfaceType}){StateField})";
         public string GetStateProperty(PropertyContext property) => context.StateAccessor + "." + property.Name;
 

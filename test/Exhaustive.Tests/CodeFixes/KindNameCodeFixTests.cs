@@ -10,6 +10,7 @@ public class KindNameCodeFixTests
     // Generic unions are named after their type parameters.
     [Arguments("Result<TValue>", "", "", "(KindName = \"ResultOfTValueKind\")")]
     [Arguments("Result<TValue, TError>", "", "", "(KindName = \"ResultOfTValueAndTErrorKind\")")]
+    [Arguments("Result<T1, T2, T3>", "", "", "(KindName = \"ResultOfT1AndT2AndT3Kind\")")]
     [Arguments("Result<TValue>", "", "()", "(KindName = \"ResultOfTValueKind\")")]
     // Names that are taken by a type or by another union get a number.
     [Arguments("Result<TValue>", "class ResultOfTValueKind;", "", "(KindName = \"ResultOfTValueKind2\")")]
