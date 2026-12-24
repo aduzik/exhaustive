@@ -9,12 +9,12 @@ internal static partial class CodeWriterHelpers
     {
         public CodeWriter WriteSwitcher(UnionTypeContext context)
         {
-            const string stateGeneric = "TState";
+            var stateGeneric = context.StateGeneric;
             const string switchMethod = "Switch";
             const string switcherType = "SwitchExpression";
             const string configuratorType = "SwitchConfigurator";
             const string statelessSwitcherDelegate = "SwitchDelegate";
-            const string statefulSwitcherDelegate = $"SwitchDelegate<{stateGeneric}>";
+            var statefulSwitcherDelegate = $"SwitchDelegate<{stateGeneric}>";
             const string defaultCallbackDelegate = "global::System.Action";
             const string switchExpressionParam = "switchExpression";
             const string stateParam = "state";
@@ -35,28 +35,28 @@ internal static partial class CodeWriterHelpers
             {
                 const string hasResultField = "_hasResult";
 
-                writer.AppendLine($"private readonly {unionType} {unionField};");
+                writer.AppendLine($"private readonly {context.UnionType} {unionField};");
                 writer.AppendLine($"private bool {hasResultField};");
 
-                WriteConstructor(writer, unionType);
+                WriteConstructor(writer, context);
 
                 foreach (var property in properties)
                 {
-                    WriteSwitchMethods(writer, unionType, property);
+                    WriteSwitchMethods(writer, context, property);
                 }
 
                 WriteDefaultMethod(writer);
 
-                static void WriteConstructor(CodeWriter writer, string unionType)
+                static void WriteConstructor(CodeWriter writer, UnionTypeContext context)
                 {
                     const string unionParam = "union";
                     writer.WriteMethod(
-                        (unionType, 0),
+                        context,
                         "public",
                         switcherType,
                         writeParameters: static (writer, state) =>
                         {
-                            writer.WriteParameter(state.unionType, unionParam);
+                            writer.WriteParameter(state.UnionType, unionParam);
                         },
                         writeBody: static (writer, _) =>
                         {
@@ -65,23 +65,23 @@ internal static partial class CodeWriterHelpers
                         });
                 }
 
-                static void WriteSwitchMethods(CodeWriter writer, string unionType, PropertyContext property)
+                static void WriteSwitchMethods(CodeWriter writer, UnionTypeContext context, PropertyContext property)
                 {
                     var unconditionalMethodName = property.Name;
                     var conditionalMethodName = unconditionalMethodName + "When";
 
-                    WriteSwitchMethod(unionType, unconditionalMethodName, property.TypeName, property.Name, isConditional: false);
-                    WriteSwitchMethod(unionType, conditionalMethodName, property.TypeName, property.Name, isConditional: true);
+                    WriteSwitchMethod(context, unconditionalMethodName, property.TypeName, property.Name, isConditional: false);
+                    WriteSwitchMethod(context, conditionalMethodName, property.TypeName, property.Name, isConditional: true);
 
                     return;
 
-                    void WriteSwitchMethod(string unionType, string methodName, string kindType, string kind, bool isConditional)
+                    void WriteSwitchMethod(UnionTypeContext context, string methodName, string kindType, string kind, bool isConditional)
                     {
                         const string predicateParam = "when";
                         const string handlerParam = "handler";
 
                         writer.WriteMethod(
-                            (unionType, isConditional, kind, kindType),
+                            (context, isConditional, kind, kindType),
                             "public void",
                             methodName,
                             writeParameters: static (writer, state) =>
@@ -98,8 +98,7 @@ internal static partial class CodeWriterHelpers
                             },
                             writeBody: static (writer, state) =>
                             {
-                                var enumName = GetEnumName(state.unionType);
-                                var kindEnumCase = $"{enumName}.{state.kind}";
+                                var kindEnumCase = $"{state.context.EnumType}.{state.kind}";
                                 using (writer.AppendLine(
                                                $"if (this.{hasResultField} || !this.{unionField}.IsKind({kindEnumCase}))")
                                            .BeginBlock())
@@ -153,19 +152,19 @@ internal static partial class CodeWriterHelpers
             {
                 const string unionParam = "union";
 
-                WriteConstructor(writer, unionType);
-                writer.AppendLine($"private readonly {unionType} {unionField};");
-                WriteWithStateMethod(writer);
+                WriteConstructor(writer, context);
+                writer.AppendLine($"private readonly {context.UnionType} {unionField};");
+                WriteWithStateMethod(writer, stateGeneric, statefulSwitcherDelegate);
 
-                static void WriteConstructor(CodeWriter writer, string unionType)
+                static void WriteConstructor(CodeWriter writer, UnionTypeContext context)
                 {
                     writer.WriteMethod(
-                        (unionType, 0),
+                        (context, 0),
                         "public",
                         configuratorType,
                         writeParameters: static (writer, state) =>
                         {
-                            writer.WriteParameter(state.unionType, unionParam);
+                            writer.WriteParameter(state.context.UnionType, unionParam);
                         },
                         writeBody: static (writer, _) =>
                         {
@@ -175,13 +174,13 @@ internal static partial class CodeWriterHelpers
 
                 }
 
-                static void WriteWithStateMethod(CodeWriter writer)
+                static void WriteWithStateMethod(CodeWriter writer, string stateGeneric, string statefulSwitcherDelegate)
                 {
                     writer.WriteMethod<object?>(
                         null,
                         "public void",
                         $"WithState<{stateGeneric}>",
-                        writeParameters: static (writer, _) =>
+                        writeParameters: (writer, _) =>
                         {
                             writer.WriteParameter(stateGeneric, stateParam);
                             writer.WriteParameter(statefulSwitcherDelegate, callbackParam);

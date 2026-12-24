@@ -32,14 +32,14 @@ namespace InMemoryTestAssembly
         {
             get => __exhaustive_kind__ == TestStructKind.StringValue
                 ? ((IExhaustiveState)__exhaustive_state__).StringValue
-                : throw new InvalidOperationException();
+                : throw new global::System.InvalidOperationException();
         }
 
         public partial int IntValue
         {
             get => __exhaustive_kind__ == TestStructKind.IntValue
                 ? ((IExhaustiveState)__exhaustive_state__).IntValue
-                : throw new InvalidOperationException();
+                : throw new global::System.InvalidOperationException();
         }
 
         private TestStruct(
@@ -107,7 +107,7 @@ namespace InMemoryTestAssembly
 
         public override int GetHashCode()
         {
-            return HashCode.Combine(
+            return global::System.HashCode.Combine(
                 __exhaustive_kind__,
                 __exhaustive_state__);
         }
@@ -168,7 +168,7 @@ namespace InMemoryTestAssembly
             public bool Equals(ExhaustiveState other)
             {
                 return (
-                    _intValue.Equals(other._intValue) &&
+                    global::System.Collections.Generic.EqualityComparer<int>.Default.Equals(_intValue, other._intValue) &&
                     Equals(_ref, other._ref));
             }
 
@@ -326,9 +326,9 @@ namespace InMemoryTestAssembly
             private T? _result;
 
             public MatchExpression(
-                TestStruct testStruct)
+                TestStruct union)
             {
-                this._union = testStruct;
+                this._union = union;
                 this._hasMatch = false;
                 this._result = default;
             }

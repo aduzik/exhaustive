@@ -14,7 +14,8 @@ namespace Exhaustive;
 public class UnionSourceGenerator : IIncrementalGenerator
 {
     private static readonly SymbolDisplayFormat SymbolDisplayFormat = SymbolDisplayFormat.FullyQualifiedFormat
-        .WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Included);
+        .WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Included)
+        .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
@@ -25,6 +26,11 @@ public class UnionSourceGenerator : IIncrementalGenerator
             static (syntaxContext, _) =>
             {
                 var symbol = (INamedTypeSymbol)syntaxContext.TargetSymbol;
+
+                var typeParameters = symbol.TypeParameters
+                    .Select(p => new GenericContext(p.Name, p.HasValueTypeConstraint))
+                    .ToImmutableList();
+
                 bool hasReferenceTypes = false;
                 var propertySymbols = symbol.GetMembers()
                     .Where(m => m.Kind == SymbolKind.Property)
@@ -48,7 +54,13 @@ public class UnionSourceGenerator : IIncrementalGenerator
                                     prop.Type.NullableAnnotation == NullableAnnotation.Annotated
                                         ? TypeNullability.Nullable
                                         : TypeNullability.None))
-                                : TypeNullability.None,
+                                : prop.Type is ITypeParameterSymbol
+                                {
+                                    IsValueType: false,
+                                    NullableAnnotation: not NullableAnnotation.Annotated
+                                }
+                                    ? TypeNullability.MaybeNullDefault
+                                    : TypeNullability.None,
                             prop.DeclaredAccessibility,
                             prop.Name);
                     })
@@ -57,6 +69,7 @@ public class UnionSourceGenerator : IIncrementalGenerator
                 return new UnionTypeContext(
                     symbol.ContainingNamespace.Name,
                     symbol.Name,
+                    typeParameters,
                     propertySymbols,
                     hasReferenceTypes);
             });
@@ -74,7 +87,8 @@ public class UnionSourceGenerator : IIncrementalGenerator
 
     private static void GenerateUnion(SourceProductionContext productionContext, UnionTypeContext record)
     {
-        (string @namespace, string unionType, ImmutableList<PropertyContext> properties, _) = record;
+        var @namespace = record.Namespace;
+        ImmutableList<PropertyContext> properties = record.Properties;
 
         if (properties.IsEmpty)
         {
@@ -96,16 +110,13 @@ public class UnionSourceGenerator : IIncrementalGenerator
 
             using (cw
                        .AppendLine(GeneratedAttributeText)
-                       .AppendLine($"partial struct {unionType} : global::System.IEquatable<{unionType}>")
+                       .AppendLine($"partial struct {record.UnionType} : global::System.IEquatable<{record.UnionType}>")
                        .BeginBlock())
             {
                 cw.WriteUnionFields(record);
 
                 cw.WriteKindProperty(record);
-                foreach (var property in properties)
-                {
-                    cw.WritePropertyDeclaration(unionType, property);
-                }
+                cw.WritePropertyDeclarations(record);
 
                 cw.WriteConstructor(record);
                 cw.WriteFactoryMethods(record);
@@ -140,23 +151,3 @@ public class UnionSourceGenerator : IIncrementalGenerator
                 encoding: Encoding.UTF8));
     }
 }
-
-internal record UnionTypeContext(
-    string Namespace,
-    string TypeName,
-    ListWrapper<PropertyContext> Properties,
-    bool HasReferenceTypes);
-
-[Flags]
-internal enum TypeNullability
-{
-    None = 0,
-    ReferenceType = 1 << 0,
-    Nullable = 1 << 2,
-}
-
-internal record PropertyContext(
-    string TypeName,
-    TypeNullability Nullability,
-    Accessibility Accessibility,
-    string Name);

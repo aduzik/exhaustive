@@ -15,15 +15,15 @@ internal static partial class CodeWriterHelpers
             var unionTypeName = context.TypeName;
             ImmutableList<PropertyContext> properties = context.Properties;
 
-            const string stateGeneric = "TState";
-            const string resultGeneric = "T";
+            var stateGeneric = context.StateGeneric;
+            var resultGeneric = context.ResultGeneric;
 
-            const string statelessDelegateType = $"MatchDelegate<{resultGeneric}>";
-            const string statefulDelegateType = $"MatchStateDelegate<{stateGeneric}, {resultGeneric}>";
+            var statelessDelegateType = $"MatchDelegate<{resultGeneric}>";
+            var statefulDelegateType = $"MatchStateDelegate<{stateGeneric}, {resultGeneric}>";
             const string matcherType = "MatchExpression";
-            const string matcherGenericType = matcherType + $"<{resultGeneric}>";
+            var matcherGenericType = matcherType + $"<{resultGeneric}>";
             const string configuratorType = "MatchConfigurator";
-            const string configuratorGenericType = configuratorType + $"<{resultGeneric}>";
+            var configuratorGenericType = configuratorType + $"<{resultGeneric}>";
 
             writer.AppendLine(
                 $"public delegate void {statelessDelegateType}(ref {matcherGenericType} matchExpression);");
@@ -62,21 +62,21 @@ internal static partial class CodeWriterHelpers
             using (writer.AppendLine($"public ref struct {matcherGenericType}")
                        .BeginBlock())
             {
-                writer.AppendLine($"private readonly {unionTypeName} {unionField};");
+                writer.AppendLine($"private readonly {context.UnionType} {unionField};");
                 writer.AppendLine($"private bool {hasMatchField};");
                 writer.AppendLine($"private {resultGeneric}? {resultField};");
 
                 writer.AppendLine();
 
-                WriteConstructor(writer, unionTypeName);
+                WriteConstructor(writer, context);
 
                 foreach (var property in properties)
                 {
-                    WriteMatchMethods(writer, unionTypeName, property);
+                    WriteMatchMethods(writer, context, property);
                 }
 
-                WriteDefaultMethod(writer);
-                WriteGetResultMethod(writer);
+                WriteDefaultMethod(writer, resultGeneric);
+                WriteGetResultMethod(writer, resultGeneric);
             }
 
             using (writer.AppendLine($"public readonly ref struct {configuratorGenericType}")
@@ -84,14 +84,14 @@ internal static partial class CodeWriterHelpers
             {
                 const string unionParam = "union";
 
-                writer.AppendLine($"private readonly {unionTypeName} {unionField};");
+                writer.AppendLine($"private readonly {context.UnionType} {unionField};");
 
                 writer.WriteMethod(
-                    (unionTypeName, 0), "public",
+                    context, "public",
                     configuratorType,
                     writeParameters: static (writer, state) =>
                     {
-                        writer.WriteParameter(state.unionTypeName, unionParam);
+                        writer.WriteParameter(state.UnionType, unionParam);
                     },
                     writeBody: static (writer, _) =>
                     {
@@ -120,24 +120,23 @@ internal static partial class CodeWriterHelpers
 
             return;
 
-            static void WriteConstructor(CodeWriter writer, string unionTypeName)
+            static void WriteConstructor(CodeWriter writer, UnionTypeContext context)
             {
-                writer.WriteMethod((unionTypeName, 0), "public", matcherType,
+                const string unionParam = "union";
+                writer.WriteMethod(context, "public", matcherType,
                     writeParameters: static (writer, state) =>
                     {
-                        var parameterName = GetParameterName(state.unionTypeName);
-                        writer.WriteParameter(state.unionTypeName, parameterName);
+                        writer.WriteParameter(state.UnionType, unionParam);
                     },
-                    writeBody: static (writer, state) =>
+                    writeBody: static (writer, _) =>
                     {
-                        var parameterName = GetParameterName(state.unionTypeName);
-                        writer.AppendLine($"this.{unionField} = {parameterName};");
+                        writer.AppendLine($"this.{unionField} = {unionParam};");
                         writer.AppendLine($"this.{hasMatchField} = false;");
                         writer.AppendLine($"this.{resultField} = default;");
                     });
             }
 
-            static void WriteMatchMethods(CodeWriter writer, string unionTypeName, PropertyContext property)
+            static void WriteMatchMethods(CodeWriter writer, UnionTypeContext context, PropertyContext property)
             {
                 const string unionField = "_union";
                 const string hasMatchField = "_hasMatch";
@@ -158,7 +157,7 @@ internal static partial class CodeWriterHelpers
                 void WriteMatchMethod(string methodName, bool isConditional)
                 {
                     writer.WriteMethod(
-                        (kind, parameterName, kindType, unionTypeName, isConditional),
+                        (kind, parameterName, kindType, context, isConditional),
                         $"public void", methodName,
                         writeParameters: static (writer, state) =>
                         {
@@ -168,7 +167,7 @@ internal static partial class CodeWriterHelpers
                                 writer.WriteParameter(predicateType, predicateParam);
                             }
 
-                            var callbackType = $"global::System.Func<{state.kindType}, {resultGeneric}>";
+                            var callbackType = $"global::System.Func<{state.kindType}, {state.context.ResultGeneric}>";
                             writer.WriteParameter(callbackType, handlerParam);
                         },
                         writeBody: static (writer, state) =>
@@ -176,7 +175,7 @@ internal static partial class CodeWriterHelpers
                             var accessor = $"{unionField}.{state.kind}";
                             const string valueVar = "value";
 
-                            var enumCase = $"{GetEnumName(state.unionTypeName)}.{state.kind}";
+                            var enumCase = $"{state.context.EnumType}.{state.kind}";
                             using (writer.AppendLine($"if (this.{hasMatchField} ||")
                                        .WriteIndented(indented =>
                                        {
@@ -204,7 +203,7 @@ internal static partial class CodeWriterHelpers
                 }
             }
 
-            static void WriteDefaultMethod(CodeWriter writer)
+            static void WriteDefaultMethod(CodeWriter writer, string resultGeneric)
             {
                 writer.WriteMethod<object?>(
                     null,
@@ -212,7 +211,7 @@ internal static partial class CodeWriterHelpers
                     "Default",
                     writeParameters: (writer, _) =>
                     {
-                        const string callbackType = $"global::System.Func<{resultGeneric}>";
+                        var callbackType = $"global::System.Func<{resultGeneric}>";
                         writer.WriteParameter(callbackType, callbackParam);
                     },
                     writeBody: (writer, _) =>
@@ -228,11 +227,11 @@ internal static partial class CodeWriterHelpers
                     });
             }
 
-            static void WriteGetResultMethod(CodeWriter writer)
+            static void WriteGetResultMethod(CodeWriter writer, string resultGeneric)
             {
                 writer.WriteMethod<object?>(
                     null,
-                    "public T",
+                    $"public {resultGeneric}",
                     "GetResult",
                     writeParameters: null,
                     writeBody: (writer, _) =>

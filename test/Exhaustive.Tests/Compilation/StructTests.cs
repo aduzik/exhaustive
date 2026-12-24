@@ -76,6 +76,12 @@ public class StructTests
     }
 
     [Test]
+    public Task GeneratorCreatesValidPartialForGenericType()
+    {
+        return VerifyDeclaration(TestSyntax.ResultType);
+    }
+
+    [Test]
     public async Task EnumCasesMatchStructDeclaration()
     {
         GenerateCompilation(
