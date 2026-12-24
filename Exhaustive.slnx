@@ -1,2 +1,11 @@
 <Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Exhaustive.CodeFixes/Exhaustive.CodeFixes.csproj" />
+    <Project Path="src/Exhaustive/Exhaustive.csproj" />
+    <Project Path="src/Playground/Playground.csproj" />
+  </Folder>
+  <Folder Name="/test/">
+    <Project Path="test/Exhaustive.Tests.Behavioral/Exhaustive.Tests.Behavioral.csproj" />
+    <Project Path="test/Exhaustive.Tests/Exhaustive.Tests.csproj" />
+  </Folder>
 </Solution>
