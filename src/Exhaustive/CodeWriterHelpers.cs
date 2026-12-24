@@ -10,8 +10,15 @@ internal static partial class CodeWriterHelpers
     private static readonly Regex VariableRegex =
         new("^(?<prefix>[A-Z]+[a-z0-9]*)([A-Z_][a-z0-9_])*", RegexOptions.Compiled);
 
-    public static string GetHintFileName(UnionTypeContext context) =>
-        $"{context.Namespace}.{context.TypeName}.g.cs";
+    public static string GetHintFileName(UnionTypeContext context)
+    {
+        // Escaped keywords such as "@event" aren't valid in hint names.
+        var prefix = context.Namespace.Length > 0
+            ? context.Namespace.Replace("@", string.Empty) + "."
+            : string.Empty;
+
+        return $"{prefix}{context.TypeName}.g.cs";
+    }
 
     private static string GetStateFieldName(string name) =>
         "_" + GetParameterName(name);

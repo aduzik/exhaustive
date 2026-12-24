@@ -17,6 +17,9 @@ public class UnionSourceGenerator : IIncrementalGenerator
         .WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Included)
         .AddMiscellaneousOptions(SymbolDisplayMiscellaneousOptions.IncludeNullableReferenceTypeModifier);
 
+    private static readonly SymbolDisplayFormat NamespaceDisplayFormat = SymbolDisplayFormat.FullyQualifiedFormat
+        .WithGlobalNamespaceStyle(SymbolDisplayGlobalNamespaceStyle.Omitted);
+
     public void Initialize(IncrementalGeneratorInitializationContext context)
     {
         var unionSyntaxProvider = context.SyntaxProvider.ForAttributeWithMetadataName(
@@ -67,7 +70,9 @@ public class UnionSourceGenerator : IIncrementalGenerator
                     .ToImmutableList();
 
                 return new UnionTypeContext(
-                    symbol.ContainingNamespace.Name,
+                    symbol.ContainingNamespace.IsGlobalNamespace
+                        ? string.Empty
+                        : symbol.ContainingNamespace.ToDisplayString(NamespaceDisplayFormat),
                     symbol.Name,
                     typeParameters,
                     propertySymbols,
@@ -101,9 +106,10 @@ public class UnionSourceGenerator : IIncrementalGenerator
             .WriteNullableDirective()
             .AppendLine();
 
-        using (cw
-                   .AppendLine($"namespace {@namespace}")
-                   .BeginBlock())
+        // Unions in the global namespace have no enclosing namespace block.
+        using (@namespace.Length > 0
+                   ? cw.AppendLine($"namespace {@namespace}").BeginBlock()
+                   : null)
         {
             cw.WriteStateInterface(record);
             cw.WriteEnum(record);

@@ -92,4 +92,82 @@ public class GeneratorTests
 
         await Assert.That(problems).IsEmpty();
     }
+
+    [Test]
+    [Arguments("")]
+    [Arguments("namespace App;")]
+    [Arguments("namespace My.App;")]
+    [Arguments("namespace My.Deeply.Nested.App;")]
+    [Arguments("namespace My.@event.App;")]
+    public async Task GeneratedTypeCompilesInNamespace(string namespaceDeclaration)
+    {
+        var source =
+            $$"""
+              #nullable enable
+              using Exhaustive;
+
+              {{namespaceDeclaration}}
+
+              [Union]
+              public readonly partial struct Shape
+              {
+                  public partial int Code { get; }
+                  public partial Circle Circle { get; }
+              }
+
+              public record Circle;
+              """;
+
+        CompilationHelpers.GenerateCompilation(
+            sources: [("Shape.cs", source)],
+            out var compilation,
+            out var generatorDiagnostics);
+
+        var problems = generatorDiagnostics
+            .Concat(compilation.GetDiagnostics())
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString());
+
+        await Assert.That(problems).IsEmpty();
+    }
+
+    [Test]
+    public async Task UnionsWithSameNameInDifferentNamespacesCanCoexist()
+    {
+        const string source =
+            """
+            #nullable enable
+            using Exhaustive;
+
+            namespace A.App
+            {
+                [Union]
+                public readonly partial struct Shape
+                {
+                    public partial int Code { get; }
+                }
+            }
+
+            namespace B.App
+            {
+                [Union]
+                public readonly partial struct Shape
+                {
+                    public partial int Code { get; }
+                }
+            }
+            """;
+
+        CompilationHelpers.GenerateCompilation(
+            sources: [("Shape.cs", source)],
+            out var compilation,
+            out var generatorDiagnostics);
+
+        var problems = generatorDiagnostics
+            .Concat(compilation.GetDiagnostics())
+            .Where(d => d.Severity >= DiagnosticSeverity.Warning)
+            .Select(d => d.ToString());
+
+        await Assert.That(problems).IsEmpty();
+    }
 }
